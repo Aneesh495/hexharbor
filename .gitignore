@@ -1,0 +1,7 @@
+/target/
+/dist/
+/data/
+/evidence/
+/.agent-local/
+__pycache__/
+.DS_Store
