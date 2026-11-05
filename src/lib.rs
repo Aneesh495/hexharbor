@@ -2,4 +2,6 @@
 
 pub mod board;
 pub mod observe;
+pub mod policy;
 pub mod rules;
+pub mod run;
