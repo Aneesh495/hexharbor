@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0a2027">
+  <title>Hex Harbor</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#map-heading">Skip to the map</a>
+  <header class="masthead">
+    <a class="wordmark" href="/" aria-label="Hex Harbor home"><img src="/mark.svg" alt=""><span>Hex Harbor</span></a>
+    <div class="mast-actions">
+      <button type="button" class="button quiet" id="guide-open">How to play</button>
+      <button type="button" class="button quiet" id="room-open" hidden>Room</button>
+      <button type="button" class="button outline" id="new-open"><span aria-hidden="true">＋</span> New voyage</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <div id="message" role="status" aria-live="polite"></div>
+    <div class="voyage-heading">
+      <div>
+        <p id="voyage-meta" class="eyebrow">Local practice</p>
+        <h1 id="voyage-title">Freight Run</h1>
+        <p id="voyage-goal" class="subtitle">Deliver cargo around the harbor.</p>
+      </div>
+      <div id="tide" class="tide"></div>
+    </div>
+    <div class="layout">
+      <section class="surface chart" aria-labelledby="map-heading">
+        <div class="panel-head">
+          <div class="panel-name"><span class="accent-icon" aria-hidden="true">✧</span><h2 id="map-heading" tabindex="-1">Harbor chart</h2></div>
+          <div class="chart-controls"><span id="map-label">Select a hex to inspect</span><button class="icon-button" type="button" id="zoom-out" aria-label="Zoom out">−</button><button class="icon-button" type="button" id="zoom-in" aria-label="Zoom in">+</button></div>
+        </div>
+        <div id="map-scroll" class="map-scroll">
+          <div id="map" class="map" role="group" aria-label="Interactive harbor map. Use arrow keys to inspect neighboring hexes.">
+            <canvas id="chart" aria-hidden="true"></canvas>
+            <div id="hex-targets" class="hex-targets"></div>
+          </div>
+        </div>
+        <div class="map-footer">
+          <div class="legend"><span><i class="legend-dot dock"></i>Port</span><span><i class="legend-dot reef"></i>Reef</span><span><i class="legend-dot legal"></i>Reachable</span></div>
+          <span id="hex-info">Choose a hex to see what’s there.</span>
+        </div>
+      </section>
+      <aside class="sidebar" aria-label="Voyage controls">
+        <section id="helm" class="surface helm" aria-labelledby="helm-heading"><h2 id="helm-heading">Helm</h2><p>Opening the harbor…</p></section>
+        <section class="surface manifest" aria-labelledby="manifest-heading">
+          <div class="panel-head"><div class="panel-name"><span class="accent-icon" aria-hidden="true">☷</span><h2 id="manifest-heading">Captains</h2></div><span class="small" id="captain-count"></span></div>
+          <ol id="captains"></ol>
+        </section>
+      </aside>
+    </div>
+    <div class="lower">
+      <section class="surface" aria-labelledby="log-heading">
+        <div class="panel-head"><div class="panel-name"><span class="accent-icon" aria-hidden="true">≋</span><h2 id="log-heading">Captain’s log</h2></div></div>
+        <ol class="log" id="log"></ol>
+      </section>
+      <section class="surface" aria-labelledby="trade-heading" id="trade-section">
+        <div class="panel-head"><div class="panel-name"><span class="accent-icon" aria-hidden="true">⇄</span><h2 id="trade-heading">Trade radio</h2></div><button class="button small-button" id="trade-open" type="button" disabled>New offer</button></div>
+        <div id="trades" class="trades"><p>Only the captains involved can see an offer.</p></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="setup-dialog" aria-labelledby="setup-title">
+    <form id="setup-form">
+      <div class="dialog-heading"><div><p class="eyebrow">Departure</p><h2 id="setup-title">New voyage</h2></div><button type="button" class="icon-button close-dialog" aria-label="Close">×</button></div>
+      <div class="mode-grid" id="mode-grid"></div>
+      <div class="form-row">
+        <label>Play<select id="setup-play"><option value="local">Local table</option><option value="online">Friends room</option></select></label>
+        <label>Captains<select id="setup-count"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label>Turn clock<select id="setup-clock"><option value="0">Off</option><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="120">2 minutes</option></select></label>
+        <label>Visibility<select id="setup-visibility"><option value="private">Invite only</option><option value="public">Public viewing</option></select></label>
+      </div>
+      <fieldset><legend>Helms</legend><div id="setup-captains"></div></fieldset>
+      <p id="setup-error" class="form-error" role="alert"></p>
+      <div class="dialog-footer"><button type="submit" class="button primary">Set sail <span aria-hidden="true">↗</span></button></div>
+    </form>
+  </dialog>
+  <dialog id="guide-dialog" aria-labelledby="guide-title">
+    <div class="dialog-heading"><div><p class="eyebrow">Rules at the helm</p><h2 id="guide-title">How to play</h2></div><button type="button" class="icon-button close-dialog" aria-label="Close">×</button></div>
+    <div id="guide-body"></div>
+    <div class="dialog-footer"><button type="button" class="button primary close-dialog">Back to the harbor</button></div>
+  </dialog>
+  <dialog id="room-dialog" aria-labelledby="room-title">
+    <div class="dialog-heading"><div><p class="eyebrow">Friends and spectators</p><h2 id="room-title">Voyage room</h2></div><button type="button" class="icon-button close-dialog" aria-label="Close">×</button></div>
+    <div id="room-body"></div>
+  </dialog>
+  <dialog id="trade-dialog" aria-labelledby="trade-title">
+    <form id="trade-form">
+      <div class="dialog-heading"><div><p class="eyebrow">Private negotiation</p><h2 id="trade-title">New offer</h2></div><button type="button" class="icon-button close-dialog" aria-label="Close">×</button></div>
+      <label id="trade-recipient-label">Recipient<select id="trade-recipient"></select></label>
+      <div class="form-row" id="trade-quantities"></div>
+      <p id="trade-error" class="form-error" role="alert"></p>
+      <div class="dialog-footer"><button type="submit" class="button primary">Send offer</button></div>
+    </form>
+  </dialog>
+  <dialog id="handoff-dialog" aria-labelledby="handoff-title">
+    <div class="dialog-heading"><h2 id="handoff-title">Pass the helm</h2></div>
+    <p id="handoff-message"></p>
+    <div class="dialog-footer"><button type="button" class="button quiet close-dialog">Cancel</button><button type="button" class="button primary" id="handoff-confirm">I’m ready</button></div>
+  </dialog>
+</body>
+</html>
