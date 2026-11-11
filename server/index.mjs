@@ -1,6 +1,7 @@
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Engine, EngineFault } from './engine.mjs';
 import { MAX_ROOMS, Store } from './store.mjs';
@@ -11,6 +12,7 @@ const CLOCKS = new Set([0, 30, 60, 120]);
 const ROOT = new URL('../', import.meta.url);
 const BOT_RATE = Number(process.env.HARBOR_BOT_MS ?? 530);
 const LIMIT_BODY = 8192;
+const MAX_JOURNAL = 4096;
 const port = Number(process.env.PORT ?? 7311);
 const HOST = process.env.HOST ?? '127.0.0.1';
 const store = new Store(process.env.HARBOR_DATA ?? fileURLToPath(new URL('data/rooms', ROOT)));
@@ -19,7 +21,6 @@ const MODEL = process.env.HARBOR_MODEL ? JSON.parse(await readFile(process.env.H
 const locks = new Map();
 const viewCache = new Map();
 const botWake = new Map();
-const lastClock = new Map();
 const limits = new Map();
 
 class HttpError extends Error {
@@ -122,6 +123,8 @@ async function create(body) {
   requireValue(new Set(captains.map(captain => captain.name.toLowerCase())).size === captains.length, 'Captain names must be unique.');
   requireValue(store.rooms.size < MAX_ROOMS, 'This server has reached its room limit.', 429);
   const seed = randomBytes(4).readUInt32LE();
+  const randomFog = randomBytes(8);
+  const fog_key = [randomFog.readUInt32LE(0), randomFog.readUInt32LE(4)];
   const salt = key();
   let code;
   do {
@@ -137,10 +140,10 @@ async function create(body) {
   });
   const joinKey = key();
   const spectatorKey = key();
-  const genesis = await engine.call({ op: 'new', mode: body.mode, seed, names: captains.map(c => c.name) });
+  const genesis = await engine.call({ op: 'new', mode: body.mode, seed, fog_key, names: captains.map(c => c.name) });
   const record = {
     format: 1, code, host: 0, visibility: body.visibility, local: body.local, clock: body.clock,
-    deadline: nextDeadline(body.clock, false), controls, salt, commitment: hash('hex-harbor-v1:' + seed + ':' + salt),
+    deadline: nextDeadline(body.clock, false), controls, salt, commitment: hash('hex-harbor-v1:' + seed + ':' + fog_key.join(':') + ':' + salt),
     joinKey: hash(joinKey), spectatorKey: hash(spectatorKey), genesis, state: genesis,
     journal: [], requests: [],
   };
@@ -162,14 +165,13 @@ async function claim(record, body) {
 }
 
 async function advance(record, seat, action, request) {
-  requireValue(record.journal.length < 2400, 'The voyage reached its command limit.', 409);
+  requireValue(record.journal.length < MAX_JOURNAL, 'The voyage reached its command limit.', 409);
   const state = await engine.call({ op: 'apply', state: record.state, seat, action });
   const deadline = state.turn === record.state.turn && !state.winners ? record.deadline : nextDeadline(record.clock, state.winners);
   const requests = request ? [...record.requests.slice(-191), request] : record.requests;
   const updated = { ...record, deadline, state, journal: [...record.journal, { seat, action }], requests };
   await store.commit(updated);
   if (seat === record.state.active && action.type !== 'offer') botWake.set(record.code, Date.now() + BOT_RATE);
-  if (state.turn !== record.state.turn || state.winners) lastClock.delete(record.code);
   return updated;
 }
 
@@ -222,9 +224,9 @@ async function manage(record, viewer, body) {
 async function tick(code) {
   const record = room(code);
   const state = record.state;
-  if (state.winners || record.journal.length >= 2400) return;
+  if (state.winners || record.journal.length >= MAX_JOURNAL) return;
   const current = state.active;
-  if (record.deadline !== null && record.deadline <= Date.now() && lastClock.get(code) !== state.turn) {
+  if (record.deadline !== null && record.deadline <= Date.now()) {
     await advance(record, current, { type: 'anchor' });
     return;
   }
@@ -333,7 +335,7 @@ async function dispatch(req, res) {
 }
 
 await store.load();
-const server = createServer(async (req, res) => {
+export const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -358,21 +360,39 @@ server.headersTimeout = 5000;
 server.maxHeadersCount = 32;
 server.maxConnections = 128;
 
-const timer = setInterval(() => {
+export async function tickRooms() {
+  const work = [];
   for (const [code, record] of store.rooms) {
     if (!record.state.winners && !locks.has(code)) {
       if (!record.state.offers.length && record.controls[record.state.active].kind !== 'bot' &&
         (record.deadline === null || record.deadline > Date.now())) continue;
-      serial(code, () => tick(code)).catch(error => console.error('Background voyage tick:', error.message));
+      work.push(serial(code, () => tick(code)));
     }
   }
-}, 225);
-timer.unref();
-server.listen(port, HOST, () => console.log('Hex Harbor listening at http://' + HOST + ':' + server.address().port));
-function stop() {
-  clearInterval(timer);
-  server.close(() => engine.close());
-  server.closeIdleConnections();
+  await Promise.all(work);
 }
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);
+
+export function shutdownEngine() {
+  engine.close();
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const timer = setInterval(() => {
+    tickRooms().catch(error => console.error('Background voyage tick:', error.message));
+  }, 225);
+  timer.unref();
+  server.on('error', error => {
+    console.error('Could not listen on ' + HOST + ':' + port + ' (' + error.code + ').');
+    clearInterval(timer);
+    shutdownEngine();
+    process.exitCode = 1;
+  });
+  server.listen(port, HOST, () => console.log('Hex Harbor listening at http://' + HOST + ':' + server.address().port));
+  function stop() {
+    clearInterval(timer);
+    server.close(shutdownEngine);
+    server.closeIdleConnections();
+  }
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+}

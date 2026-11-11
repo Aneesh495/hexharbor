@@ -59,7 +59,7 @@ pub fn simulate(
     let mut samples = Vec::new();
     let mut max_decision_us = 0;
     let mut radio_tick = 0;
-    while state.winners.is_none() && journal.len() < 2400 {
+    while state.winners.is_none() && journal.len() < 4096 {
         let started = Instant::now();
         let mut next = None;
         if trades {

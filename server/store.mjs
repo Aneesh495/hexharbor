@@ -23,7 +23,7 @@ export class Store {
       const record = JSON.parse(await readFile(path, 'utf8'));
       if (record.format !== 1 || record.code !== name.slice(0, -5) || record.state?.revision !== record.journal?.length
           || !Array.isArray(record.controls) || record.controls.length !== record.state.players.length
-          || !Array.isArray(record.requests) || record.requests.length > 192 || record.journal.length > 2400) {
+          || !Array.isArray(record.requests) || record.requests.length > 192 || record.journal.length > 4096) {
         throw new Error('An unsupported or inconsistent room record was found.');
       }
       this.rooms.set(record.code, record);

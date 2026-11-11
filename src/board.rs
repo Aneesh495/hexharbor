@@ -79,7 +79,14 @@ pub fn random(seed: &mut u32) -> u32 {
     value ^ (value >> 15)
 }
 
-pub fn make_board(mode: Mode, seed: u32) -> Vec<Tile> {
+pub fn make_board(mode: Mode, seed: u32, fog_key: [u32; 2]) -> Vec<Tile> {
+    let fog_random = |id: usize| {
+        let mut x = (u64::from(fog_key[0]) << 32) | u64::from(fog_key[1]);
+        x = x.wrapping_add((id as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        (x ^ (x >> 31)) % 6
+    };
     let mut random_stream = seed;
     let reefs = match mode {
         Mode::Freight => &[(1, -1), (-1, 2), (2, 0), (-2, 1)][..],
@@ -115,7 +122,12 @@ pub fn make_board(mode: Mode, seed: u32) -> Vec<Tile> {
                 _ => None,
             };
             let hidden = mode == Mode::Soundings && fog.contains(&cell);
-            let roll = random(&mut random_stream) % 6;
+            let public_roll = random(&mut random_stream) % 6;
+            let roll = if hidden {
+                fog_random(tiles.len()) as u32
+            } else {
+                public_roll
+            };
             let terrain = if dock.is_some() {
                 Terrain::Dock
             } else if marker.is_some() {

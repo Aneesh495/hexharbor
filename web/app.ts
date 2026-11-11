@@ -235,7 +235,7 @@ async function send(action: Action, showError = true) {
   if (submitting || !room || !session || replay || hiddenHold) return false;
   const before = session;
   const path = '/api/rooms/' + before.code + '/move';
-  const body = { action, id: crypto.randomUUID(), revision: room.game.revision };
+  const body = { action, id: [...crypto.getRandomValues(new Uint8Array(16))].map(value => value.toString(16).padStart(2, '0')).join(''), revision: room.game.revision };
   submitting = true;
   if (showError) report('');
   try {
@@ -574,7 +574,7 @@ async function boot() {
       }
     }
     await createRoom({ mode: 'freight', clock: 0, local: true, visibility: 'private',
-      captains: [{ name: 'You', kind: 'human' }, { name: 'Mira', kind: 'bot' }, { name: 'Rowan', kind: 'bot' }] });
+      captains: [{ name: 'Captain', kind: 'human' }, { name: 'Mira', kind: 'bot' }, { name: 'Rowan', kind: 'bot' }] });
   } catch (error) {
     report(errorText(error));
     helm.innerHTML = '<h2 id="helm-heading">The harbor is unavailable</h2><p>Open a new voyage to try again.</p>';

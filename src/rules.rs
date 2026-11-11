@@ -85,6 +85,7 @@ pub struct Event {
 pub struct Game {
     pub rules: u8,
     pub seed: u32,
+    pub fog_key: [u32; 2],
     pub mode: Mode,
     pub tiles: Vec<Tile>,
     pub players: Vec<Player>,
@@ -136,6 +137,20 @@ fn exchange(cargo: Goods, give: Goods, take: Goods) -> Option<Goods> {
 
 impl Game {
     pub fn new(mode: Mode, seed: u32, names: Vec<String>) -> Result<Self> {
+        let mut stream = seed ^ 0xa542_3971;
+        let fog_key = [
+            crate::board::random(&mut stream),
+            crate::board::random(&mut stream),
+        ];
+        Self::with_fog_key(mode, seed, fog_key, names)
+    }
+
+    pub fn with_fog_key(
+        mode: Mode,
+        seed: u32,
+        fog_key: [u32; 2],
+        names: Vec<String>,
+    ) -> Result<Self> {
         if !(2..=6).contains(&names.len()) {
             return Err(RuleError("A voyage needs two to six captains."));
         }
@@ -148,7 +163,7 @@ impl Game {
                 "Captain names must be 1 to 24 printable characters.",
             ));
         }
-        let tiles = make_board(mode, seed);
+        let tiles = make_board(mode, seed, fog_key);
         let offset = (seed % 6) as usize;
         let players = names
             .into_iter()
@@ -180,6 +195,7 @@ impl Game {
         let mut game = Self {
             rules: RULES,
             seed,
+            fog_key,
             mode,
             tiles,
             players,

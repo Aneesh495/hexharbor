@@ -15,6 +15,7 @@ enum Request {
     New {
         mode: Mode,
         seed: u32,
+        fog_key: Option<[u32; 2]>,
         names: Vec<String>,
     },
     Apply {
@@ -42,7 +43,15 @@ enum Request {
 
 fn request(message: Request) -> Result<Value, Box<dyn std::error::Error>> {
     Ok(match message {
-        Request::New { mode, seed, names } => json!(Game::new(mode, seed, names)?),
+        Request::New {
+            mode,
+            seed,
+            fog_key,
+            names,
+        } => json!(match fog_key {
+            Some(key) => Game::with_fog_key(mode, seed, key, names),
+            None => Game::new(mode, seed, names),
+        }?),
         Request::Apply {
             state,
             seat,
@@ -77,7 +86,7 @@ fn request(message: Request) -> Result<Value, Box<dyn std::error::Error>> {
             at,
         } => {
             genesis.check_invariants()?;
-            if journal.len() > 2400 || at as usize > journal.len() {
+            if journal.len() > 4096 || at as usize > journal.len() {
                 return Err("Replay exceeds its declared range.".into());
             }
             json!(replay(genesis, &journal, at)?)
