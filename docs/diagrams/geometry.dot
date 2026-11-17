@@ -1,0 +1,16 @@
+digraph G {
+  rankdir=TB;
+  bgcolor="transparent";
+  graph [pad=0.2 nodesep=0.28 ranksep=0.38];
+  node [shape=box style="rounded,filled" fillcolor="#eaf3ef" color="#4b746c" fontname="Helvetica"];
+  edge [color="#45665f" fontname="Helvetica" fontsize=9 arrowsize=0.7];
+  n0 [label="Axial coordinates"];
+  n1 [label="Reciprocal hex adjacency"];
+  n2 [label="Known navigable graph"];
+  n3 [label="Tide-weighted edges"];
+  n4 [label="Shortest path costs"];
+  n0 -> n1 [label="six neighbors"];
+  n1 -> n2 [label="exclude fog and islands"];
+  n2 -> n3 [label="pay on entry"];
+  n3 -> n4 [label="Dijkstra"];
+}

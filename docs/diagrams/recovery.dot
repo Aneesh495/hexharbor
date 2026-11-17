@@ -1,0 +1,16 @@
+digraph G {
+  rankdir=TB;
+  bgcolor="transparent";
+  graph [pad=0.2 nodesep=0.28 ranksep=0.38];
+  node [shape=box style="rounded,filled" fillcolor="#eaf3ef" color="#4b746c" fontname="Helvetica"];
+  edge [color="#45665f" fontname="Helvetica" fontsize=9 arrowsize=0.7];
+  n0 [label="Accepted command"];
+  n1 [label="Temporary snapshot"];
+  n2 [label="Atomic rename"];
+  n3 [label="Reopened room"];
+  n4 [label="Private seat rejoin"];
+  n0 -> n1 [label="write and sync"];
+  n1 -> n2 [label="replace and sync directory"];
+  n2 -> n3 [label="restart"];
+  n3 -> n4 [label="bearer identifies seat"];
+}

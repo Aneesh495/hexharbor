@@ -1,0 +1,18 @@
+digraph G {
+  rankdir=TB;
+  bgcolor="transparent";
+  graph [pad=0.2 nodesep=0.28 ranksep=0.38];
+  node [shape=box style="rounded,filled" fillcolor="#eaf3ef" color="#4b746c" fontname="Helvetica"];
+  edge [color="#45665f" fontname="Helvetica" fontsize=9 arrowsize=0.7];
+  n0 [label="Room worker protocol"];
+  n1 [label="Board graph"];
+  n2 [label="Transition rules"];
+  n3 [label="Observation projection"];
+  n4 [label="Policy"];
+  n5 [label="Browser canvas"];
+  n0 -> n2 [label="apply"];
+  n1 -> n2 [label="tiles and distances"];
+  n2 -> n3 [label="committed state"];
+  n3 -> n4 [label="seat view"];
+  n3 -> n5 [label="role-filtered view"];
+}

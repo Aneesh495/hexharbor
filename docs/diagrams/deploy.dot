@@ -1,0 +1,16 @@
+digraph G {
+  rankdir=TB;
+  bgcolor="transparent";
+  graph [pad=0.2 nodesep=0.28 ranksep=0.38];
+  node [shape=box style="rounded,filled" fillcolor="#eaf3ef" color="#4b746c" fontname="Helvetica"];
+  edge [color="#45665f" fontname="Helvetica" fontsize=9 arrowsize=0.7];
+  n0 [label="Player browsers"];
+  n1 [label="TLS reverse proxy"];
+  n2 [label="Node room process"];
+  n3 [label="Rust engine process"];
+  n4 [label="Private room directory"];
+  n0 -> n1 [label="HTTPS"];
+  n1 -> n2 [label="local HTTP"];
+  n2 -> n3 [label="stdio JSON protocol"];
+  n2 -> n4 [label="snapshot directory"];
+}

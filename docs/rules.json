@@ -1,0 +1,36 @@
+{
+  "rules": 1,
+  "origin": "Original Hex Harbor rules",
+  "player_counts": [2, 3, 4, 5, 6],
+  "compose_modes": false,
+  "profiles": {
+    "freight": {
+      "goal": "Deliver six crates for 12 points",
+      "limit": 15,
+      "actions": ["sail", "load", "deliver", "anchor", "offer", "counter", "accept", "decline", "cancel"],
+      "markers": 0,
+      "fog": 0
+    },
+    "soundings": {
+      "goal": "Chart three or more fog banks and earn 12 points",
+      "limit": 15,
+      "actions": ["sail", "load", "deliver", "survey", "anchor", "offer", "counter", "accept", "decline", "cancel"],
+      "markers": 0,
+      "fog": 10
+    },
+    "lanterns": {
+      "goal": "Light two or more beacons and earn 12 points",
+      "limit": 18,
+      "actions": ["sail", "load", "deliver", "light", "anchor", "offer", "counter", "accept", "decline", "cancel"],
+      "markers": 5,
+      "fog": 0
+    },
+    "regatta": {
+      "goal": "Visit four sequential buoys for 12 points",
+      "limit": 15,
+      "actions": ["sail", "load", "deliver", "check_in", "anchor", "offer", "counter", "accept", "decline", "cancel"],
+      "markers": 4,
+      "fog": 0
+    }
+  }
+}

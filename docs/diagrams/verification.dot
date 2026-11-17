@@ -1,0 +1,16 @@
+digraph G {
+  rankdir=TB;
+  bgcolor="transparent";
+  graph [pad=0.2 nodesep=0.28 ranksep=0.38];
+  node [shape=box style="rounded,filled" fillcolor="#eaf3ef" color="#4b746c" fontname="Helvetica"];
+  edge [color="#45665f" fontname="Helvetica" fontsize=9 arrowsize=0.7];
+  n0 [label="Rules fixture"];
+  n1 [label="HTTP transcript"];
+  n2 [label="Independent Python oracle"];
+  n3 [label="Exact saved worker"];
+  n4 [label="Rehashed negative controls"];
+  n0 -> n2 [label="map and transition facts"];
+  n1 -> n2 [label="journal"];
+  n1 -> n3 [label="public replay"];
+  n4 -> n2 [label="reject semantic mutations"];
+}

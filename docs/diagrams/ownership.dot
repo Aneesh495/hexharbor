@@ -1,0 +1,16 @@
+digraph G {
+  rankdir=TB;
+  bgcolor="transparent";
+  graph [pad=0.2 nodesep=0.28 ranksep=0.38];
+  node [shape=box style="rounded,filled" fillcolor="#eaf3ef" color="#4b746c" fontname="Helvetica"];
+  edge [color="#45665f" fontname="Helvetica" fontsize=9 arrowsize=0.7];
+  n0 [label="Authoritative game state"];
+  n1 [label="Public revision"];
+  n2 [label="Private hold"];
+  n3 [label="Private radio quotes"];
+  n4 [label="Hidden map key"];
+  n0 -> n1 [label="spectator and players"];
+  n0 -> n2 [label="own seat only"];
+  n0 -> n3 [label="two participants"];
+  n0 -> n4 [label="server only"];
+}

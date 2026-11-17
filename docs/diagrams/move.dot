@@ -1,0 +1,16 @@
+digraph G {
+  rankdir=TB;
+  bgcolor="transparent";
+  graph [pad=0.2 nodesep=0.28 ranksep=0.38];
+  node [shape=box style="rounded,filled" fillcolor="#eaf3ef" color="#4b746c" fontname="Helvetica"];
+  edge [color="#45665f" fontname="Helvetica" fontsize=9 arrowsize=0.7];
+  n0 [label="Browser order"];
+  n1 [label="Bearer and revision"];
+  n2 [label="Native validation"];
+  n3 [label="Durable commit"];
+  n4 [label="Seat snapshot"];
+  n0 -> n1 [label="typed action"];
+  n1 -> n2 [label="bound seat"];
+  n2 -> n3 [label="new revision"];
+  n3 -> n4 [label="projection"];
+}

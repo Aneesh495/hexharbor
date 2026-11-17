@@ -1,0 +1,17 @@
+digraph G {
+  rankdir=TB;
+  bgcolor="transparent";
+  graph [pad=0.2 nodesep=0.28 ranksep=0.38];
+  node [shape=box style="rounded,filled" fillcolor="#eaf3ef" color="#4b746c" fontname="Helvetica"];
+  edge [color="#45665f" fontname="Helvetica" fontsize=9 arrowsize=0.7];
+  n0 [label="Captain browser"];
+  n1 [label="Room HTTP service"];
+  n2 [label="Rust worker"];
+  n3 [label="Private room files"];
+  n4 [label="Offline verifier"];
+  n0 -> n1 [label="orders and view"];
+  n1 -> n2 [label="typed requests"];
+  n1 -> n3 [label="atomic snapshot"];
+  n3 -> n4 [label="test evidence"];
+  n2 -> n4 [label="bounded replay"];
+}

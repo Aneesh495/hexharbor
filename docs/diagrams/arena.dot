@@ -1,0 +1,16 @@
+digraph G {
+  rankdir=TB;
+  bgcolor="transparent";
+  graph [pad=0.2 nodesep=0.28 ranksep=0.38];
+  node [shape=box style="rounded,filled" fillcolor="#eaf3ef" color="#4b746c" fontname="Helvetica"];
+  edge [color="#45665f" fontname="Helvetica" fontsize=9 arrowsize=0.7];
+  n0 [label="Seeded training games"];
+  n1 [label="Three fitted models"];
+  n2 [label="Paired held-out maps"];
+  n3 [label="Raw per-game results"];
+  n4 [label="Verifier and intervals"];
+  n0 -> n1 [label="fit adjusted scorer"];
+  n1 -> n2 [label="fixed arms"];
+  n2 -> n3 [label="play to termination"];
+  n3 -> n4 [label="recompute statistics"];
+}

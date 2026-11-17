@@ -1,0 +1,19 @@
+digraph G {
+  rankdir=TB;
+  bgcolor="transparent";
+  graph [pad=0.2 nodesep=0.28 ranksep=0.38];
+  node [shape=box style="rounded,filled" fillcolor="#eaf3ef" color="#4b746c" fontname="Helvetica"];
+  edge [color="#45665f" fontname="Helvetica" fontsize=9 arrowsize=0.7];
+  n0 [label="Start with four points"];
+  n1 [label="Navigate or work"];
+  n2 [label="Optional radio exchanges"];
+  n3 [label="End turn"];
+  n4 [label="Finish"];
+  n0 -> n1 [label="captain acts"];
+  n1 -> n2 [label="during turn"];
+  n2 -> n1 [label="quote resolves"];
+  n1 -> n3 [label="anchor or timeout"];
+  n1 -> n4 [label="objective reached"];
+  n3 -> n0 [label="advance helm"];
+  n3 -> n4 [label="season ends"];
+}
