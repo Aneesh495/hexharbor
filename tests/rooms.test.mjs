@@ -125,3 +125,33 @@ test('six seats negotiate, reconnect after restart, finish and replay through HT
     }));
   }
 });
+
+test('host rotates private invitations and the optional clock advances one turn', async t => {
+  const directory = await mkdtemp(resolve('.agent-local/clock-'));
+  process.env.HARBOR_DATA = directory;
+  let now = 30_000;
+  t.mock.method(Date, 'now', () => now);
+  const { server, tickRooms, shutdownEngine } = await import('../server/index.mjs?clock');
+  t.after(async () => { shutdownEngine(); await rm(directory, { recursive: true, force: true }); });
+  const request = (method, path, options) => httpRequest(server, method, path, options);
+  const created = (await request('POST', '/api/rooms', {
+    body: { mode: 'regatta', clock: 30, local: false, visibility: 'private',
+      captains: [{ name: 'Old Tide', kind: 'human' }, { name: 'New Tide', kind: 'human' }] },
+  })).json();
+  const room = '/api/rooms/' + created.room.code;
+  const token = created.credentials[0].token;
+  assert.equal(created.room.deadline, 60_000);
+  const keys = (await request('POST', room + '/manage', { token, body: { type: 'rekey' } })).json().invites;
+  assert.equal((await request('GET', room, { token: created.invites.spectator })).status, 403);
+  assert.equal((await request('POST', room + '/claim', { body: { key: created.invites.player } })).status, 403);
+  now = 60_000;
+  await tickRooms();
+  await tickRooms();
+  const current = (await request('GET', room, { token: keys.spectator })).json();
+  assert.equal(current.game.revision, 1);
+  assert.equal(current.game.active, 1);
+  assert.equal(current.deadline, 90_000);
+  assert.equal(current.controls[1].kind, 'open');
+  assert.equal(current.game.cargo, null);
+  assert.equal((await request('POST', room + '/claim', { body: { key: keys.player } })).json().credential.seat, 1);
+});

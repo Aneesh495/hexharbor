@@ -1,0 +1,34 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ordinary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: rustup default 1.88.0
+      - run: npm install --global typescript@5.9.3
+      - run: make test docs
+      - run: make arena RUN_ID=ci-diagnostic PROFILE=diagnostic
+      - run: python3 tools/negative.py evidence/ci-diagnostic --output .agent-local/negative-controls.jsonl
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: make browser-test
+      - run: make release EVIDENCE=evidence/ci-diagnostic OUT=.agent-local/HexHarbor.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scoped-evidence
+          path: |
+            evidence/ci-diagnostic
+            .agent-local/browser-captures
+            .agent-local/negative-controls.jsonl

@@ -7,9 +7,11 @@ OFFLINE ?=
 RUN_ID ?=
 PROFILE ?= diagnostic
 EVIDENCE ?=
+SOURCE ?= HEAD
+OUT ?= ../../outputs/HexHarbor.zip
 ENGINE := target/release/hex-harbor
 
-.PHONY: bootstrap doctor build web test room-test rules-audit simulate selfplay train arena game-demo demo data bench stress docs acceptance verify release
+.PHONY: bootstrap doctor build web test room-test browser-test rules-audit simulate selfplay train arena game-demo demo data bench stress docs acceptance verify release
 
 bootstrap:
 	$(CARGO) fetch --locked $(OFFLINE)
@@ -42,7 +44,10 @@ room-test: build
 	mkdir -p .agent-local
 	$(NODE) --test tests/rooms.test.mjs
 
-rules-audit:
+browser-test: build
+	$(NODE) tests/browser.mjs
+
+rules-audit: build
 	$(PYTHON) tools/audit_rules.py
 
 simulate: build
@@ -62,7 +67,7 @@ game-demo: build
 
 demo: game-demo
 
-data:
+data: build
 	$(PYTHON) tools/audit_rules.py
 
 bench: build
@@ -71,7 +76,7 @@ bench: build
 stress: build
 	$(ENGINE) simulate 1500 84000 - on -
 
-docs:
+docs: build
 	$(PYTHON) tools/audit_rules.py
 	$(PYTHON) tools/check_docs.py
 
@@ -79,7 +84,7 @@ acceptance: build
 	$(PYTHON) tools/campaign.py --run-id "$(RUN_ID)" --profile "$(PROFILE)" --acceptance
 
 verify: build
-	$(PYTHON) tools/verify.py "$(EVIDENCE)" --engine "$(ENGINE)"
+	$(PYTHON) tools/verify.py "$(EVIDENCE)" --engine "$(ENGINE)" --expected-commit "$(SOURCE)"
 
-release:
-	$(PYTHON) tools/package.py
+release: build
+	$(PYTHON) tools/package.py --output "$(OUT)" --evidence "$(EVIDENCE)"

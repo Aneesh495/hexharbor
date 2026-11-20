@@ -1,0 +1,25 @@
+name: Full original arena
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: arena-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  arena:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: rustup default 1.88.0
+      - run: npm install --global typescript@5.9.3
+      - run: make arena PROFILE=full RUN_ID=ci-arena-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arena-evidence
+          path: evidence/ci-arena-${{ github.run_id }}
