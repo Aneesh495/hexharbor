@@ -58,6 +58,9 @@ def main():
                 member.filename = prefix + entry.filename
                 package.writestr(member, source_zip.read(entry), ZIP_DEFLATED)
             package.write(history, prefix + "history.bundle")
+            portable = ROOT / "preview/target/HexHarbor-Play.html"
+            if portable.is_file():
+                package.write(portable, prefix + "HexHarbor-Play.html")
             package.write(engine, prefix + "target/release/hex-harbor")
             for path in sorted((ROOT / "dist").iterdir()):
                 if path.is_file():
@@ -84,7 +87,7 @@ def main():
                 "source_commit": run("git", "rev-parse", "HEAD").decode().strip(),
                 "arena_commit": commit, "arena_run": evidence.name, "engine_sha256": digest(engine),
                 "engine_platform": platform.system(), "engine_architecture": platform.machine(),
-                "github_publication": "unverified", "full_acceptance": False,
+                "github_publication": "verify hosted tree against source_commit", "full_acceptance": False,
             }, indent=2) + "\n")
         with ZipFile(archive) as package:
             if package.testzip() is not None:

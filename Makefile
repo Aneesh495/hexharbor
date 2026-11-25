@@ -1,6 +1,8 @@
 SHELL := /bin/sh
 CARGO ?= cargo
 TSC ?= tsc
+PORTABLE_TOOLCHAIN ?= 1.88.0
+PORTABLE_OUT ?= preview/target/HexHarbor-Play.html
 NODE ?= node
 PYTHON ?= python3
 OFFLINE ?=
@@ -11,7 +13,7 @@ SOURCE ?= HEAD
 OUT ?= ../../outputs/HexHarbor.zip
 ENGINE := target/release/hex-harbor
 
-.PHONY: bootstrap doctor build web test room-test browser-test rules-audit simulate selfplay train arena game-demo demo data bench stress docs acceptance verify release
+.PHONY: bootstrap doctor build web test room-test browser-test portable portable-test rules-audit simulate selfplay train arena game-demo demo data bench stress docs acceptance verify release
 
 bootstrap:
 	$(CARGO) fetch --locked $(OFFLINE)
@@ -46,6 +48,14 @@ room-test: build
 
 browser-test: build
 	$(NODE) tests/browser.mjs
+
+portable: web
+	sh preview/build-wasm.sh "$(PORTABLE_TOOLCHAIN)" "$(OFFLINE)"
+	$(PYTHON) preview/build.py --output "$(PORTABLE_OUT)"
+	$(NODE) --check preview/target/preview-script.mjs
+
+portable-test: build portable
+	$(NODE) preview/test-engine.mjs
 
 rules-audit: build
 	$(PYTHON) tools/audit_rules.py

@@ -38,6 +38,7 @@ trade settlement, restart, retries, host succession, and replay. See
 evidence, and the [arena protocol](docs/EXPERIMENT_PLAN.md) for how the opponents
 were evaluated.
 
+- [Single-file browser edition](preview/README.md)
 - [Rules and modes](docs/SPECIFICATION.md)
 - [Architecture and diagrams](docs/ARCHITECTURE.md)
 - [Arena findings](docs/FINDINGS.md)
