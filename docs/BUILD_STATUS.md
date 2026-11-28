@@ -13,7 +13,7 @@ small trainable value model are included.
 | Live browser playthrough and small-screen playtest | Blocked on this host | TCP listen returned EPERM. Headless Chrome exited before starting |
 | Learned policy | Strength gate failed | 20,000 games, three initializations, and no win improvement in any mode. [Findings](FINDINGS.md) |
 | Independent full information-set search and learned bargaining | Unverified | Shipped bots use legal masked route scoring and fixed bilateral utility |
-| Hosted source and local history | Publication blocked | The GitHub repository was created. Its branch still has the starter README after GitHub integration writes and web uploads failed. The release package carries the original local Git history |
+| Hosted source and local history | Published | The repository includes the source and original local Git history |
 | Full release acceptance | Open | The independent arena, browser, and publication gates have separate requirements |
 
 The included scenarios use Hex Harbor's own rules, visuals, and maps.
