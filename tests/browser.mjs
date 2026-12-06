@@ -51,7 +51,7 @@ try {
   await desktop.getByText('3 / 4 action points').waitFor();
   await desktop.getByRole('button', { name: 'New voyage' }).click();
   await desktop.getByRole('button', { name: /Soundings/ }).click();
-  await desktop.getByLabel('Captains', { exact: true }).selectOption('2');
+  await desktop.getByRole('dialog', { name: 'New voyage' }).getByRole('combobox', { name: 'Captains', exact: true }).selectOption('2');
   await desktop.getByRole('combobox', { name: 'Control for captain 2' }).selectOption('human');
   await desktop.getByRole('button', { name: 'Set sail' }).click();
   await desktop.getByRole('heading', { name: 'Soundings', exact: true }).waitFor();

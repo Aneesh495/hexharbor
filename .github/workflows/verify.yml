@@ -7,7 +7,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ordinary:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 13
     steps:
       - uses: actions/checkout@v4
@@ -17,6 +17,7 @@ jobs:
         with:
           node-version: '24'
       - run: rustup default 1.88.0
+      - run: rustup component add rustfmt --toolchain 1.88.0
       - run: npm install --global typescript@5.9.3
       - run: make test docs
       - run: rustup target add wasm32-unknown-emscripten --toolchain 1.88.0
