@@ -134,7 +134,9 @@ fn count(value: &str, limit: usize) -> Result<usize, Box<dyn std::error::Error>>
 
 fn validate_seed_range(start: u32, games: usize) -> Result<(), &'static str> {
     // count() already guarantees a positive, bounded number of games.
-    start.checked_add((games - 1) as u32).ok_or("Seed range overflows u32.")?;
+    start
+        .checked_add((games - 1) as u32)
+        .ok_or("Seed range overflows u32.")?;
     Ok(())
 }
 
