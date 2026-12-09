@@ -140,8 +140,11 @@ fn validate_seed_range(start: u32, games: usize) -> Result<(), &'static str> {
     Ok(())
 }
 
+const USAGE: &str = "Usage: hex-harbor worker | simulate GAMES START MODEL_OR_- on|off OUTPUT | train GAMES SEED OUTPUT | traces GAMES SEED OUTPUT";
+
 fn cli(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     match args {
+        [command] if command == "--help" || command == "-h" => println!("{USAGE}"),
         [command] if command == "worker" => worker()?,
         [command, games, start, policy, radio, output] if command == "simulate" => {
             let games = count(games, 20_000)?;
@@ -196,7 +199,7 @@ fn cli(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
             }
             out.flush()?;
         }
-        _ => return Err("Usage: hex-harbor worker | simulate GAMES START MODEL_OR_- on|off OUTPUT | train GAMES SEED OUTPUT | traces GAMES SEED OUTPUT".into()),
+        _ => return Err(USAGE.into()),
     }
     Ok(())
 }
