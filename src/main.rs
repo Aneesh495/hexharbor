@@ -150,15 +150,40 @@ fn cli(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
             let games = count(games, 20_000)?;
             let start: u32 = start.parse()?;
             validate_seed_range(start, games)?;
-            let model = if policy == "-" { None } else { Some(model_at(policy)?) };
-            let radio = match radio.as_str() { "on" => true, "off" => false, _ => return Err("Radio flag is on or off.".into()) };
-            let mut out: Box<dyn Write> = if output == "-" { Box::new(io::stdout().lock()) }
-                else { Box::new(io::BufWriter::new(fs::OpenOptions::new().write(true).create_new(true).open(output)?)) };
+            let model = if policy == "-" {
+                None
+            } else {
+                Some(model_at(policy)?)
+            };
+            let radio = match radio.as_str() {
+                "on" => true,
+                "off" => false,
+                _ => return Err("Radio flag is on or off.".into()),
+            };
+            let mut out: Box<dyn Write> = if output == "-" {
+                Box::new(io::stdout().lock())
+            } else {
+                Box::new(io::BufWriter::new(
+                    fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(output)?,
+                ))
+            };
             for index in 0..games {
                 let mode = Mode::ALL[index % 4];
                 let seats = 2 + (index / 4) % 5;
-                let candidate = model.as_ref().map(|_| ((index / 20 + index % 4) % seats) as u8);
-                let sample = simulate(mode, start + index as u32, seats, model.as_ref(), candidate, radio)?;
+                let candidate = model
+                    .as_ref()
+                    .map(|_| ((index / 20 + index % 4) % seats) as u8);
+                let sample = simulate(
+                    mode,
+                    start + index as u32,
+                    seats,
+                    model.as_ref(),
+                    candidate,
+                    radio,
+                )?;
                 writeln!(out, "{}", serde_json::to_string(&sample.outcome)?)?;
             }
             out.flush()?;
@@ -171,15 +196,29 @@ fn cli(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
                 let mode = Mode::ALL[index % 4];
                 let seats = 2 + (index / 4) % 5;
                 let candidate = ((index / 20 + index % 4) % seats) as u8;
-                let sample = simulate(mode, seed.wrapping_mul(100_003).wrapping_add(index as u32), seats, Some(&model), Some(candidate), index % 2 == 0)?;
+                let sample = simulate(
+                    mode,
+                    seed.wrapping_mul(100_003).wrapping_add(index as u32),
+                    seats,
+                    Some(&model),
+                    Some(candidate),
+                    index % 2 == 0,
+                )?;
                 for (seat, features) in sample.samples {
-                    let target = if sample.outcome.winners.contains(&seat) { 1.0 / sample.outcome.winners.len() as f64 } else { -0.5 };
+                    let target = if sample.outcome.winners.contains(&seat) {
+                        1.0 / sample.outcome.winners.len() as f64
+                    } else {
+                        -0.5
+                    };
                     model.fit(&features, target);
                 }
             }
             let path = Path::new(output);
             let temp = path.with_extension("json.tmp");
-            let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temp)?;
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temp)?;
             writeln!(file, "{}", serde_json::to_string_pretty(&model)?)?;
             file.sync_all()?;
             fs::rename(temp, path)?;
@@ -188,14 +227,30 @@ fn cli(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
             let games = count(games, 200)?;
             let seed: u32 = seed.parse()?;
             validate_seed_range(seed, games)?;
-            let mut out = io::BufWriter::new(fs::OpenOptions::new().write(true).create_new(true).open(output)?);
+            let mut out = io::BufWriter::new(
+                fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(output)?,
+            );
             for index in 0..games {
-                let sample = simulate(Mode::ALL[index % 4], seed + index as u32, 2 + (index / 4) % 5, None, None, true)?;
+                let sample = simulate(
+                    Mode::ALL[index % 4],
+                    seed + index as u32,
+                    2 + (index / 4) % 5,
+                    None,
+                    None,
+                    true,
+                )?;
                 let public = sample.state.observe(None);
-                writeln!(out, "{}", json!({
-                    "genesis": sample.genesis, "journal": sample.journal,
-                    "final_state": sample.state, "public": public, "outcome": sample.outcome,
-                }))?;
+                writeln!(
+                    out,
+                    "{}",
+                    json!({
+                        "genesis": sample.genesis, "journal": sample.journal,
+                        "final_state": sample.state, "public": public, "outcome": sample.outcome,
+                    })
+                )?;
             }
             out.flush()?;
         }
