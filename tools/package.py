@@ -37,6 +37,9 @@ def main():
         parser.error("provide EVIDENCE with a complete source-bound run")
     source = json.loads((evidence / "SOURCE_INPUTS.json").read_text())
     commit = source["commit"]
+    source_commit = run("git", "rev-parse", "HEAD").decode().strip()
+    if commit != source_commit:
+        parser.error("evidence commit does not match the source commit being packaged")
     engine = ROOT / "target/release/hex-harbor"
     report = run(sys.executable, "tools/verify.py", str(evidence), "--engine", str(engine),
                  "--expected-commit", commit)
@@ -84,7 +87,7 @@ def main():
                     package.write(license_path, prefix + "third-party/" + label + "/" + license_path.name)
             package.writestr(prefix + "RELEASE.json", json.dumps({
                 "version": "0.1.0",
-                "source_commit": run("git", "rev-parse", "HEAD").decode().strip(),
+                "source_commit": source_commit,
                 "arena_commit": commit, "arena_run": evidence.name, "engine_sha256": digest(engine),
                 "engine_platform": platform.system(), "engine_architecture": platform.machine(),
                 "github_publication": "verify hosted tree against source_commit", "full_acceptance": False,
