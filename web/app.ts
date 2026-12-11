@@ -300,14 +300,18 @@ handoff.addEventListener('close', () => {
 
 async function openReplay(at: number) {
   if (!room || !session) return;
+  const before = session;
   const ticket = ++replayTicket;
+  const current = () => session === before && ticket === replayTicket;
   try {
-    const view = await call<View>('/api/rooms/' + session.code + '/replay?at=' + at);
-    if (ticket !== replayTicket) return;
+    const view = await call<View>('/api/rooms/' + before.code + '/replay?at=' + at, { token: before.token });
+    if (!current()) return;
     replay = view;
     selected = null;
     render();
-  } catch (error) { report(errorText(error)); }
+  } catch (error) {
+    if (current()) report(errorText(error));
+  }
 }
 
 helm.addEventListener('click', event => {

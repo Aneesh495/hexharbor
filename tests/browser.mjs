@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { checkLateReplay } from './late-replay.mjs';
 
 await mkdir('.agent-local', { recursive: true });
 const data = await mkdtemp(resolve('.agent-local/browser-'));
@@ -69,6 +70,7 @@ try {
   await mobile.getByRole('button', { name: 'Zoom in' }).click();
   await mobile.getByRole('button', { name: 'Zoom out' }).click();
   await mobile.screenshot({ path: resolve(captures, 'freight-mobile.png'), fullPage: true });
+  await checkLateReplay(browser, url);
   assert.deepEqual(errors, []);
   console.log('Browser checks passed at 1440 and 390 pixels.');
 } finally {
