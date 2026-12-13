@@ -35,3 +35,14 @@ jobs:
             evidence/ci-diagnostic
             .agent-local/browser-captures
             .agent-local/negative-controls.jsonl
+      - name: Checksum the tested diagnostic release archive
+        working-directory: .agent-local
+        run: sha256sum HexHarbor.zip > SHA256SUMS
+      - name: Retain the diagnostic release archive for detached smoke testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostic-release-linux-${{ runner.arch }}
+          if-no-files-found: error
+          path: |
+            .agent-local/HexHarbor.zip
+            .agent-local/SHA256SUMS
