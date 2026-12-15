@@ -44,7 +44,7 @@ test: build
 
 room-test: build
 	mkdir -p .agent-local
-	$(NODE) --test tests/rooms.test.mjs
+	$(NODE) --test tests/rooms.test.mjs preview/local-rooms.test.mjs
 
 browser-test: build
 	$(NODE) tests/browser.mjs
