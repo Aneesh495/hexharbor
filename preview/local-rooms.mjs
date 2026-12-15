@@ -22,7 +22,12 @@ export function createHarborRooms(native, storage, now = Date.now) {
   function save(room) {
     rooms.set(room.code, room);
     if (storage) {
-      try { storage.setItem(roomPrefix + room.code, JSON.stringify(room)); }
+      try {
+        // This flag describes the current session, not the persisted record.
+        const { temporary, ...record } = room;
+        storage.setItem(roomPrefix + room.code, JSON.stringify(record));
+        room.temporary = false;
+      }
       catch { room.temporary = true; }
     } else room.temporary = true;
   }
@@ -32,6 +37,7 @@ export function createHarborRooms(native, storage, now = Date.now) {
     try { record = JSON.parse(storage?.getItem(roomPrefix + code) ?? 'null'); }
     catch { record = null; }
     check(record?.code === code && record.state?.rules === 1 && Array.isArray(record.journal), 'Voyage not found.', 404);
+    record.temporary = false;
     rooms.set(code, record);
     return record;
   }
