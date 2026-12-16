@@ -95,13 +95,15 @@ export function createHarborRooms(native, storage, now = Date.now) {
     return json({ room: scoped(room, 0), credentials });
   }
 
+  function expireTurn(room) {
+    if (room.state.winners || room.deadline === null || room.deadline > now()) return false;
+    advance(room, room.state.active, { type: 'anchor' });
+    return true;
+  }
+
   function tick(room) {
+    if (expireTurn(room) || room.state.winners) return;
     const state = room.state;
-    if (state.winners) return;
-    if (room.deadline !== null && room.deadline <= now()) {
-      advance(room, state.active, { type: 'anchor' });
-      return;
-    }
     for (const quote of state.offers) {
       if (room.controls[quote.to].kind !== 'bot') continue;
       const reply = invoke({ op: 'bot', state, seat: quote.to, radio: true, propose: false });
@@ -142,6 +144,7 @@ export function createHarborRooms(native, storage, now = Date.now) {
           return json({ duplicate: true, room: scoped(room, seat) });
         }
         check(body.revision === room.state.revision && typeof body.id === 'string', 'The voyage advanced. Try your order again.', 409);
+        check(!expireTurn(room), 'The turn clock expired. The helm has passed.', 409);
         advance(room, seat, body.action, body.id, previous);
         return json({ duplicate: false, room: scoped(room, seat) });
       }
