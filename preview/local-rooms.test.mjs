@@ -56,3 +56,39 @@ test('a storage-free session remains temporary', async () => {
   assert.equal(response.status, 200);
   assert.equal((await response.json()).room.temporary, true);
 });
+
+test('a portable move cannot act for a helm after its clock expires before polling', async () => {
+  let clock = 0;
+  const applied = [];
+  const timedEngine = {
+    call(request) {
+      const result = engine.call(request);
+      if (request.op === 'apply') {
+        applied.push(request.action.type);
+        if (request.action.type === 'anchor') {
+          result.value.turn += 1;
+          result.value.active = 1;
+        }
+      }
+      return result;
+    },
+  };
+  const dispatch = createHarborRooms(timedEngine, null, () => clock);
+  const body = JSON.parse(options.body);
+  body.clock = 30;
+  const { room, credentials } = await (await dispatch('/api/rooms',
+    { ...options, body: JSON.stringify(body) })).json();
+
+  clock = room.deadline;
+  const path = '/api/rooms/' + room.code;
+  const headers = { Authorization: 'Bearer ' + credentials[0].token };
+  const response = await dispatch(path + '/move', {
+    method: 'POST', headers,
+    body: JSON.stringify({ action: { type: 'load' }, revision: 0, id: 'late-load' }),
+  });
+  assert.equal(response.status, 409);
+  assert.deepEqual(applied, ['anchor']);
+  const after = await (await dispatch(path, { headers })).json();
+  assert.equal(after.game.active, 1);
+  assert.equal(after.game.revision, 1);
+});

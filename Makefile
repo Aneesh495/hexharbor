@@ -56,6 +56,7 @@ portable: web
 
 portable-test: build portable
 	$(NODE) preview/test-engine.mjs
+	$(NODE) preview/test-clock.mjs
 
 rules-audit: build
 	$(PYTHON) tools/audit_rules.py
