@@ -24,6 +24,18 @@ def digest(path):
         return file_digest(stream, "sha256").hexdigest()
 
 
+def web_artifacts(root):
+    """Match the TypeScript outputs and the static files copied by make web."""
+    scripts = [path.stem + ".js" for path in (root / "web").glob("*.ts")
+               if not path.name.endswith(".d.ts")]
+    names = sorted([*scripts, "index.html", "mark.svg", "style.css"])
+    paths = [root / "dist" / name for name in names]
+    for path in paths:
+        if not path.is_file():
+            raise ValueError(f"missing compiled web asset: {path.name}")
+    return paths
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
@@ -40,6 +52,10 @@ def main():
     source_commit = run("git", "rev-parse", "HEAD").decode().strip()
     if commit != source_commit:
         parser.error("evidence commit does not match the source commit being packaged")
+    try:
+        assets = web_artifacts(ROOT)
+    except ValueError as error:
+        parser.error(str(error))
     engine = ROOT / "target/release/hex-harbor"
     report = run(sys.executable, "tools/verify.py", str(evidence), "--engine", str(engine),
                  "--expected-commit", commit)
@@ -65,9 +81,8 @@ def main():
             if portable.is_file():
                 package.write(portable, prefix + "HexHarbor-Play.html")
             package.write(engine, prefix + "target/release/hex-harbor")
-            for path in sorted((ROOT / "dist").iterdir()):
-                if path.is_file():
-                    package.write(path, prefix + "dist/" + path.name)
+            for path in assets:
+                package.write(path, prefix + "dist/" + path.name)
             for path in sorted(evidence.iterdir()):
                 package.write(path, prefix + "evidence/" + evidence.name + "/" + path.name)
             package.writestr(prefix + "evidence/ARENA_REPORT.json", report)
