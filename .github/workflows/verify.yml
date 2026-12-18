@@ -20,6 +20,7 @@ jobs:
       - run: rustup component add rustfmt --toolchain 1.88.0
       - run: npm install --global typescript@5.9.3
       - run: make test docs
+      - run: python3 tools/test_web_artifacts.py
       - run: rustup target add wasm32-unknown-emscripten --toolchain 1.88.0
       - run: make portable-test
       - run: make arena RUN_ID=ci-diagnostic PROFILE=diagnostic
