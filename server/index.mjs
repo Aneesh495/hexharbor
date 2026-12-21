@@ -272,6 +272,7 @@ const staticPaths = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/board.js', ['board.js', 'text/javascript; charset=utf-8']],
   ['/contract.js', ['contract.js', 'text/javascript; charset=utf-8']],
+  ['/setup-draft.js', ['setup-draft.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/mark.svg', ['mark.svg', 'image/svg+xml']],
 ]);

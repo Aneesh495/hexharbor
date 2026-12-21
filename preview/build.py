@@ -35,7 +35,7 @@ app = app.replace("localStorage.", "browserStorage?.")
 app = app.replace("location.replace('/');", "location.reload();")
 app = app.replace("room.local ? 'Local voyage'", "room.local ? 'Local voyage · on this device'")
 scripts = [inline(root / "wasm-runtime.mjs"), inline(root / "local-rooms.mjs"), f"const HARBOR_WASM = '{wasm}';", init,
-           inline(dist / "contract.js"), inline(dist / "board.js"), app]
+           inline(dist / "contract.js"), inline(dist / "board.js"), inline(dist / "setup-draft.js"), app]
 program = "\n\n".join(scripts).replace("</script", "<\\/script")
 html = html.replace('<script type="module" src="/app.js"></script>', f'<script type="module">\n{program}\n</script>')
 output.parent.mkdir(parents=True, exist_ok=True)

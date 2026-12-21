@@ -52,7 +52,17 @@ try {
   await desktop.getByText('3 / 4 action points').waitFor();
   await desktop.getByRole('button', { name: 'New voyage' }).click();
   await desktop.getByRole('button', { name: /Soundings/ }).click();
-  await desktop.getByRole('dialog', { name: 'New voyage' }).getByRole('combobox', { name: 'Captains', exact: true }).selectOption('2');
+  const setup = desktop.getByRole('dialog', { name: 'New voyage' });
+  const setupCount = setup.getByRole('combobox', { name: 'Captains', exact: true });
+  await setupCount.selectOption('3');
+  await setup.getByRole('textbox', { name: 'Captain 3', exact: true }).fill('Navigator Jun');
+  await setup.getByRole('combobox', { name: 'Control for captain 3' }).selectOption('human');
+  await setupCount.selectOption('2');
+  assert.equal(await setup.getByRole('textbox', { name: 'Captain 3', exact: true }).count(), 0);
+  await setupCount.selectOption('3');
+  assert.equal(await setup.getByRole('textbox', { name: 'Captain 3', exact: true }).inputValue(), 'Navigator Jun');
+  assert.equal(await setup.getByRole('combobox', { name: 'Control for captain 3' }).inputValue(), 'human');
+  await setupCount.selectOption('2');
   await desktop.getByRole('combobox', { name: 'Control for captain 2' }).selectOption('human');
   await desktop.getByRole('button', { name: 'Set sail' }).click();
   await desktop.getByRole('heading', { name: 'Soundings', exact: true }).waitFor();

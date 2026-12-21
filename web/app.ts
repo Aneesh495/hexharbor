@@ -1,4 +1,5 @@
 import { Board } from './board.js';
+import { retainHiddenCaptains, type CaptainDraft } from './setup-draft.js';
 import { COLORS, DOCKS, GOODS, GOODS_MARK, MODES, type Action, type Credential, type Goods, type Mode, type Offer, type Room, type Session, type Tile, type View } from './contract.js';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -18,6 +19,7 @@ let submitting = false;
 let refreshing = false;
 let hiddenHold = false;
 let setupMode: Mode = 'freight';
+let setupCaptains: CaptainDraft[] = [];
 let counterOffer: Offer | null = null;
 let passingTo: Credential | null = null;
 let replay: View | null = null;
@@ -391,11 +393,15 @@ function renderModeCards() {
 function renderSetupSeats(prefill = false) {
   const count = Number(byId<HTMLSelectElement>('setup-count').value);
   const sections = byId('setup-captains');
-  const previous = [...sections.querySelectorAll<HTMLInputElement>('input')].map(input => input.value);
-  const kinds = [...sections.querySelectorAll<HTMLSelectElement>('select')].map(input => input.value);
+  const current = [...sections.querySelectorAll<HTMLInputElement>('input')];
+  const kinds = [...sections.querySelectorAll<HTMLSelectElement>('select')];
+  if (prefill) setupCaptains = [];
+  else setupCaptains = retainHiddenCaptains(setupCaptains, current.map((input, index) => ({
+    name: input.value, kind: kinds[index].value,
+  })));
   sections.innerHTML = Array.from({ length: count }, (_, index) => {
-    const name = prefill ? room?.game.players[index]?.name : previous[index];
-    const human = prefill ? room?.controls[index]?.kind !== 'bot' : kinds[index] === 'human';
+    const name = prefill ? room?.game.players[index]?.name : setupCaptains[index]?.name;
+    const human = prefill ? room?.controls[index]?.kind !== 'bot' : setupCaptains[index]?.kind === 'human';
     return '<div class="seat-input"><label>Captain ' + (index + 1) + '<input maxlength="24" required name="captain-' + index +
       '" value="' + escape(name || names[index]) + '"></label><label>Control<select aria-label="Control for captain ' +
       (index + 1) + '" name="kind-' + index + '" ' + (index === 0 ? 'disabled' : '') + '><option value="human" ' +
