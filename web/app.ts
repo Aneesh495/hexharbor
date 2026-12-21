@@ -111,14 +111,22 @@ function updateClock() {
 }
 
 function renderHelm(game: View, activeRoom: Room) {
-  const oldFocus = (document.activeElement as HTMLElement | null)?.dataset.order;
+  const focused = document.activeElement as HTMLElement | null;
+  const oldFocus = focused?.dataset.order;
   if (replay) {
     helm.innerHTML = '<div class="helm-tag">Public view</div><h2 id="helm-heading">Voyage replay</h2><p>Frame ' + game.revision +
       ' of ' + activeRoom.replayLength + '</p><label for="replay-range">Replay frame</label><input type="range" id="replay-range" min="0" max="' +
       activeRoom.replayLength + '" value="' + game.revision + '"><div class="orders"><button class="button" data-order="prev" ' +
       (game.revision === 0 ? 'disabled' : '') + '>‹ Previous</button><button class="button" data-order="next" ' +
       (game.revision === activeRoom.replayLength ? 'disabled' : '') + '>Next ›</button><button class="button end" data-order="exit-replay">Exit replay</button></div>';
-    byId<HTMLInputElement>('replay-range').addEventListener('change', event => void openReplay(Number((event.target as HTMLInputElement).value)));
+    const slider = byId<HTMLInputElement>('replay-range');
+    slider.addEventListener('change', () => void openReplay(Number(slider.value)));
+    if (focused?.id === 'replay-range' || oldFocus === 'replay') {
+      slider.focus({ preventScroll: true });
+    } else if (oldFocus === 'prev' || oldFocus === 'next') {
+      const nextFocus = helm.querySelector<HTMLButtonElement>('[data-order="' + oldFocus + '"]:not(:disabled)');
+      (nextFocus ?? slider).focus({ preventScroll: true });
+    }
     return;
   }
   if (game.winners) {
