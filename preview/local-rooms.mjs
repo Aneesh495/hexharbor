@@ -137,13 +137,15 @@ export function createHarborRooms(native, storage, now = Date.now) {
         return json(scoped(room, seat));
       }
       if (task === 'move' && method === 'POST') {
+        // Match the server's bounded identifier contract before any mutation.
+        check(typeof body.id === 'string' && /^[\w-]{8,80}$/.test(body.id), 'Malformed order.');
         const previous = JSON.stringify([body.action, body.revision]);
         const duplicate = room.requests.find(request => request.id === body.id && request.seat === seat);
         if (duplicate) {
           check(previous === duplicate.previous, 'That order ID was already used.', 409);
           return json({ duplicate: true, room: scoped(room, seat) });
         }
-        check(body.revision === room.state.revision && typeof body.id === 'string', 'The voyage advanced. Try your order again.', 409);
+        check(body.revision === room.state.revision, 'The voyage advanced. Try your order again.', 409);
         check(!expireTurn(room), 'The turn clock expired. The helm has passed.', 409);
         advance(room, seat, body.action, body.id, previous);
         return json({ duplicate: false, room: scoped(room, seat) });
