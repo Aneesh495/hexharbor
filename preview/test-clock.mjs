@@ -27,11 +27,11 @@ const move = (action, revision, id) => local(route + '/move', {
 });
 
 now = room.deadline - 1;
-const early = await move({ type: 'load' }, 0, 'early');
+const early = await move({ type: 'load' }, 0, 'early-load');
 assert.equal(early.status, 200);
 assert.equal((await early.json()).room.game.revision, 1);
 now = room.deadline;
-const late = await move({ type: 'load' }, 1, 'late');
+const late = await move({ type: 'load' }, 1, 'late-load');
 assert.equal(late.status, 409, 'an order received at the deadline is too late');
 assert.deepEqual(requests, ['load', 'anchor']);
 const after = await (await local(route, { headers })).json();

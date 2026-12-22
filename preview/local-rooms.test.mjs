@@ -92,3 +92,29 @@ test('a portable move cannot act for a helm after its clock expires before polli
   assert.equal(after.game.active, 1);
   assert.equal(after.game.revision, 1);
 });
+
+test('malformed order IDs cannot mutate a portable game, valid retries are idempotent', async () => {
+  const dispatch = createHarborRooms(engine, null, () => 0);
+  const { room, credentials } = await (await dispatch('/api/rooms', options)).json();
+  const path = '/api/rooms/' + room.code;
+  const headers = { Authorization: 'Bearer ' + credentials[0].token };
+  const order = (id, action = { type: 'anchor' }) => dispatch(path + '/move', {
+    method: 'POST', headers, body: JSON.stringify({ action, revision: 0, id }),
+  });
+  for (const id of ['', 'short', 'space id', 'x'.repeat(81), 12345678]) {
+    const rejected = await order(id);
+    assert.equal(rejected.status, 400, JSON.stringify(id));
+    const current = await (await dispatch(path, { headers })).json();
+    assert.equal(current.game.revision, 0);
+  }
+  const applied = await order('order-1234');
+  assert.equal(applied.status, 200);
+  assert.equal((await applied.json()).room.game.revision, 1);
+  const retried = await order('order-1234');
+  assert.equal(retried.status, 200);
+  assert.equal((await retried.json()).duplicate, true);
+  const conflict = await order('order-1234', { type: 'load' });
+  assert.equal(conflict.status, 409);
+  const current = await (await dispatch(path, { headers })).json();
+  assert.equal(current.game.revision, 1);
+});
