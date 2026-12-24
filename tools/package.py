@@ -26,11 +26,15 @@ def digest(path):
 
 def web_artifacts(root):
     """Match the TypeScript outputs and the static files copied by make web."""
+    if (root / "web").is_symlink() or (root / "dist").is_symlink():
+        raise ValueError("symlinked web source or distribution directory")
     scripts = [path.stem + ".js" for path in (root / "web").glob("*.ts")
                if not path.name.endswith(".d.ts")]
     names = sorted([*scripts, "index.html", "mark.svg", "style.css"])
     paths = [root / "dist" / name for name in names]
     for path in paths:
+        if path.is_symlink():
+            raise ValueError(f"symlinked compiled web asset: {path.name}")
         if not path.is_file():
             raise ValueError(f"missing compiled web asset: {path.name}")
     return paths
