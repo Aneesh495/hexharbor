@@ -13,6 +13,7 @@ pub enum StudyError {
     Mask,
     Selection,
     Rank,
+    Symmetry,
 }
 
 /// Canonical row-major axial cells of a mathematical radius-r hexagon.
@@ -199,4 +200,163 @@ pub fn rank_independent_set(radius: u8, allowed: u64, selection: u64) -> Result<
         }
     }
     Ok(rank)
+}
+
+/// Fixed independent-set coefficients for one element of the abstract
+/// dihedral symmetry group. Rotations are multiples of 60 degrees;
+/// reflected elements first exchange the two axial coordinates.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SymmetryFixedPolynomial {
+    pub rotation: u8,
+    pub reflected: bool,
+    pub coefficients: Vec<u64>,
+}
+
+/// The coefficient of degree k counts orbits of k-element selections
+/// under the subgroup preserving the allowed mathematical cell mask.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IndependenceOrbitPolynomial {
+    pub fixed: Vec<SymmetryFixedPolynomial>,
+    pub orbits: Vec<u64>,
+}
+
+fn symmetry_permutation(cells: &[(i8, i8)], rotation: u8, reflected: bool) -> Vec<usize> {
+    cells
+        .iter()
+        .map(|&(q, r)| {
+            let (mut x, mut y) = if reflected { (r, q) } else { (q, r) };
+            for _ in 0..rotation {
+                (x, y) = (-y, x + y);
+            }
+            cells.iter().position(|&c| c == (x, y)).unwrap()
+        })
+        .collect()
+}
+
+fn permute_mask(mask: u64, permutation: &[usize]) -> u64 {
+    permutation
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| mask & (1u64 << i) != 0)
+        .fold(0u64, |m, (_, &j)| m | (1u64 << j))
+}
+
+// The vertices of this quotient are complete permutation cycles, weighted
+// by their cardinality. A cycle with an internal graph edge is unavailable.
+fn weighted_independence(
+    mask: u64,
+    weights: &[usize],
+    neighbors: &[u64],
+    memo: &mut BTreeMap<u64, Vec<u64>>,
+) -> Vec<u64> {
+    if mask == 0 {
+        return vec![1];
+    }
+    if let Some(counts) = memo.get(&mask) {
+        return counts.clone();
+    }
+    let v = mask.trailing_zeros() as usize;
+    let rest = mask & !(1u64 << v);
+    let mut without = weighted_independence(rest, weights, neighbors, memo);
+    let with = weighted_independence(rest & !neighbors[v], weights, neighbors, memo);
+    without.resize(without.len().max(weights[v] + with.len()), 0);
+    for (i, count) in with.into_iter().enumerate() {
+        without[i + weights[v]] += count;
+    }
+    memo.insert(mask, without.clone());
+    without
+}
+
+fn fixed_independence(allowed: u64, permutation: &[usize], neighbors: &[u64]) -> Vec<u64> {
+    let mut remaining = allowed;
+    let mut cycles = Vec::new();
+    while remaining != 0 {
+        let start = remaining.trailing_zeros() as usize;
+        let mut i = start;
+        let mut cycle = 0u64;
+        let mut adjacent = 0u64;
+        loop {
+            cycle |= 1u64 << i;
+            adjacent |= neighbors[i];
+            i = permutation[i];
+            if i == start {
+                break;
+            }
+        }
+        remaining &= !cycle;
+        if cycle & adjacent == 0 {
+            cycles.push((cycle, adjacent));
+        }
+    }
+    let weights: Vec<_> = cycles
+        .iter()
+        .map(|(cycle, _)| cycle.count_ones() as usize)
+        .collect();
+    let quotient: Vec<_> = cycles
+        .iter()
+        .map(|(_, adjacent)| {
+            cycles
+                .iter()
+                .enumerate()
+                .filter(|(_, (other, _))| adjacent & other != 0)
+                .fold(0u64, |mask, (i, _)| mask | (1u64 << i))
+        })
+        .collect();
+    weighted_independence(
+        (1u64 << cycles.len()) - 1,
+        &weights,
+        &quotient,
+        &mut BTreeMap::new(),
+    )
+}
+
+/// Compute the Burnside coefficient sum for every symmetry preserving the
+/// allowed mask. Fixed subsets are unions of complete permutation cycles;
+/// weighted deletion-contraction counts their selections without listing
+/// them. An asymmetric mask uses its actual stabilizer, not the whole D6.
+/// Even at radius zero the twelve group elements are counted (the action
+/// need not be faithful). This is solely a finite abstract graph study.
+pub fn dihedral_independence_orbits(
+    radius: u8,
+    allowed: u64,
+) -> Result<IndependenceOrbitPolynomial, StudyError> {
+    let cells = study_cells(radius)?;
+    if allowed & !full_study_mask(radius)? != 0 {
+        return Err(StudyError::Mask);
+    }
+    let neighbors = study_neighbors(&cells);
+    let mut fixed = Vec::new();
+    let mut sums = vec![0u128; cells.len() + 1];
+    for reflected in [false, true] {
+        for rotation in 0..6 {
+            let permutation = symmetry_permutation(&cells, rotation, reflected);
+            if permute_mask(allowed, &permutation) != allowed {
+                continue;
+            }
+            let coefficients = if !reflected && rotation == 0 {
+                independent_set_polynomial(radius, allowed)?
+            } else {
+                fixed_independence(allowed, &permutation, &neighbors)
+            };
+            for (sum, &count) in sums.iter_mut().zip(&coefficients) {
+                *sum += u128::from(count);
+            }
+            fixed.push(SymmetryFixedPolynomial {
+                rotation,
+                reflected,
+                coefficients,
+            });
+        }
+    }
+    let order = fixed.len() as u128;
+    // Identity always belongs to the stabilizer. The orbit formula is
+    // integral coefficient by coefficient; wide sums avoid overflow.
+    if sums.iter().any(|&count| count % order != 0) {
+        return Err(StudyError::Symmetry);
+    }
+    let mut orbits: Vec<_> = sums.into_iter().map(|count| (count / order) as u64).collect();
+    while orbits.len() > 1 && orbits.last() == Some(&0) {
+        orbits.pop();
+    }
+    Ok(IndependenceOrbitPolynomial { fixed, orbits })
 }

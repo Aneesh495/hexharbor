@@ -15,3 +15,23 @@ Run the native study assertions with `cargo test --test hex_independence`. Furth
 A separate deletion-count recurrence counts exact completions for a residual graph and remaining cardinality. It permits jumping directly to any rank in the fixed-cardinality family, then reconstructing the selected mask without enumerating the family. Ordering is by canonical cell index, omit before include. Ranking inverts that construction and rejects adjacent or forbidden selections; out-of-range ranks cannot silently produce a partial set.
 
 The native test enumerates every literal independent set through radius two (1,446 across all three sizes), sorts by the explicit bit decision order and checks both inverses. It also tests first, middle and last ranks in all nonempty families for radii three and four (101 distinct checks), including the 758,333,301-member cardinality-11 family.
+
+
+## Dihedral orbit polynomial
+
+The twelve signed cube-coordinate permutations are the dihedral symmetries
+of the abstract hexagon. Native Rust uses axial rotations and a reflection,
+then retains only elements preserving the allowed cell mask. Thus an
+asymmetric restriction has a smaller stabilizer, not automatically twelve
+symmetries. A fixed selection is a union of full permutation cycles: cycles
+containing any internal edge are excluded, and the remaining cycles form
+a weighted quotient independence graph.
+
+For each cardinality the orbit count is the sum of fixed coefficients
+divided by the stabilizer order, by Burnside's lemma. Radius four has
+3,322,809,333 labelled independent selections but 277,063,446 dihedral
+orbits. This is not simply division by twelve: nontrivial stabilizers
+contribute, and the exact coefficient list is covered by the independent
+cube-coordinate reference. The native oracle directly lists small orbits
+for radius two and every allowed mask at radius one. No actual game state,
+terrain, or physical locations enter this mathematical computation.
