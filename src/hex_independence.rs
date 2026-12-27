@@ -176,9 +176,10 @@ pub fn rank_independent_set(radius: u8, allowed: u64, selection: u64) -> Result<
     }
     let neighbors = study_neighbors(&cells);
     if selection & !allowed != 0
-        || neighbors.iter().enumerate().any(|(i, &adjacent)| {
-            selection & (1u64 << i) != 0 && selection & adjacent != 0
-        })
+        || neighbors
+            .iter()
+            .enumerate()
+            .any(|(i, &adjacent)| selection & (1u64 << i) != 0 && selection & adjacent != 0)
     {
         return Err(StudyError::Selection);
     }
