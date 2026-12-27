@@ -22,11 +22,7 @@ fn oracle_neighbors(cells: &[(i8, i8)]) -> Vec<u64> {
 
 // Independent graph deletion-contraction oracle: choose or omit the lowest
 // remaining vertex, explicitly removing all its incident neighbors when chosen.
-fn polynomial_oracle(
-    mask: u64,
-    neighbors: &[u64],
-    memo: &mut BTreeMap<u64, Vec<u64>>,
-) -> Vec<u64> {
+fn polynomial_oracle(mask: u64, neighbors: &[u64], memo: &mut BTreeMap<u64, Vec<u64>>) -> Vec<u64> {
     if mask == 0 {
         return vec![1];
     }
@@ -64,7 +60,10 @@ fn exact_hex_polynomials_through_61_cells_match_graph_oracle() {
         assert_eq!(actual[0], 1);
         assert_eq!(actual[1], cells.len() as u64);
     }
-    assert_eq!(independent_set_polynomial(1, 127).unwrap(), vec![1, 7, 9, 2]);
+    assert_eq!(
+        independent_set_polynomial(1, 127).unwrap(),
+        vec![1, 7, 9, 2]
+    );
 }
 
 #[test]
