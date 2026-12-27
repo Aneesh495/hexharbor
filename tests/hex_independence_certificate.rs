@@ -1,4 +1,7 @@
-use hex_harbor::hex_independence::{full_study_mask, OrbitCertificate, StudyError};
+use hex_harbor::hex_independence::{
+    full_study_mask, independent_set_polynomial, OrbitCertificate, RowProfileCertificate,
+    StudyError,
+};
 use std::io::Write;
 use std::process::{Command, Stdio};
 
@@ -103,9 +106,9 @@ fn standalone_study_archive_reproduces_and_compiles_outside_checkout() {
             .sum::<u64>(),
         277_063_446
     );
-    let verify = |data: &str| {
+    let verify = |command: &str, data: &str| {
         let mut child = Command::new(&binary)
-            .arg("verify")
+            .arg(command)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -120,10 +123,92 @@ fn standalone_study_archive_reproduces_and_compiles_outside_checkout() {
             .unwrap();
         child.wait_with_output().unwrap()
     };
-    let good = verify(&text);
+    let good = verify("verify", &text);
     assert!(good.status.success());
     assert!(String::from_utf8_lossy(&good.stdout).contains("277063446"));
-    assert!(!verify(&text.replacen("orbits=1,9,", "orbits=1,8,", 1))
-        .status
-        .success());
+    assert!(
+        !verify("verify", &text.replacen("orbits=1,9,", "orbits=1,8,", 1))
+            .status
+            .success()
+    );
+    let rows = Command::new(&binary)
+        .args(["rows", "4", "full"])
+        .current_dir(&area)
+        .output()
+        .unwrap();
+    assert!(rows.status.success());
+    let rows = String::from_utf8(rows.stdout).unwrap();
+    let evidence = RowProfileCertificate::decode(&rows).unwrap();
+    assert_eq!(evidence.polynomial.iter().sum::<u64>(), 3_322_809_333);
+    assert_eq!(evidence.states.len(), 335);
+    assert_eq!(
+        evidence
+            .states
+            .iter()
+            .map(|state| state.predecessors.len())
+            .sum::<usize>(),
+        3123
+    );
+    let result = verify("verify-rows", &rows);
+    assert!(result.status.success());
+    assert!(String::from_utf8_lossy(&result.stdout).contains("3322809333"));
+    assert!(!verify(
+        "verify-rows",
+        &rows.replacen("state=0:0:0:1,", "state=0:0:0:2,", 1)
+    )
+    .status
+    .success());
+}
+
+#[test]
+fn detached_row_profiles_certify_every_transition_and_reject_tampering() {
+    for radius in 0..=4 {
+        let allowed = full_study_mask(radius).unwrap();
+        let cert = RowProfileCertificate::build(radius, allowed).unwrap();
+        let encoded = cert.encode();
+        assert_eq!(RowProfileCertificate::decode(&encoded).unwrap(), cert);
+        assert_eq!(
+            cert.polynomial,
+            independent_set_polynomial(radius, allowed).unwrap()
+        );
+        cert.verify().unwrap();
+        let mut bad = cert.clone();
+        bad.states[0].coefficients[0] += 1;
+        assert_eq!(bad.verify(), Err(StudyError::Certificate));
+        let mut bad = cert.clone();
+        bad.states[0].predecessors.clear();
+        assert_eq!(bad.verify(), Err(StudyError::Certificate));
+        let mut bad = cert.clone();
+        bad.states[0].predecessors.push(1);
+        assert_eq!(bad.verify(), Err(StudyError::Certificate));
+        let mut bad = cert.clone();
+        bad.states[0].row += 1;
+        assert_eq!(bad.verify(), Err(StudyError::Certificate));
+        let mut bad = cert.clone();
+        bad.states.pop();
+        assert_eq!(bad.verify(), Err(StudyError::Certificate));
+        let mut bad = cert.clone();
+        bad.states.insert(0, cert.states[0].clone());
+        assert_eq!(bad.verify(), Err(StudyError::Certificate));
+        let mut bad = cert.clone();
+        bad.polynomial[0] += 1;
+        assert_eq!(bad.verify(), Err(StudyError::Certificate));
+        assert!(RowProfileCertificate::decode(&(encoded + "\n")).is_err());
+    }
+    for allowed in 0..=127 {
+        let cert = RowProfileCertificate::build(1, allowed).unwrap();
+        cert.verify().unwrap();
+        assert_eq!(
+            cert.polynomial,
+            independent_set_polynomial(1, allowed).unwrap()
+        );
+    }
+    for allowed in [0, 1, 341, 262_143, 0x55555, 0x7ffff] {
+        let cert = RowProfileCertificate::build(2, allowed).unwrap();
+        cert.verify().unwrap();
+        assert_eq!(
+            cert.polynomial,
+            independent_set_polynomial(2, allowed).unwrap()
+        );
+    }
 }

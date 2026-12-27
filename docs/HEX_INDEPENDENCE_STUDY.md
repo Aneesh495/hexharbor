@@ -61,3 +61,28 @@ The verifier prints the count only after replay; radius four has
 277,063,446 orbits. The native package acceptance test builds two
 byte-identical archives, compiles in a fresh temporary directory, verifies
 an actual detached result, and rejects an altered coefficient.
+
+## Explicit row-transition certificates
+
+`hex-orbits rows RADIUS full|MASK` emits every admissible row profile,
+its complete sorted predecessor list and its full cardinality polynomial.
+The empty virtual predecessor carries polynomial 1. Each subsequent state
+sums its compatible predecessor polynomials shifted by its own cardinality.
+The terminal sum yields the independence polynomial.
+
+The detached replay independently enumerates eligible cell subsets and
+checks cube-distance adjacency in and across rows. It validates each
+state in canonical row and mask order, every predecessor (including
+absence of extra predecessors), the coefficient recurrence, and the
+final polynomial. Missing, duplicated, reordered or altered states fail.
+The certificate is not a compressed assertion of the final total.
+
+```sh
+./hex-orbits rows 4 full > rows.txt
+./hex-orbits verify-rows < rows.txt
+```
+
+All 128 allowed masks on radius one and selected radius-two restrictions
+are replayed; the full-radius-four certificate recovers 3,322,809,333
+labelled selections. Native package acceptance now also replays the row
+certificate from a clean extracted archive and rejects a changed state.
