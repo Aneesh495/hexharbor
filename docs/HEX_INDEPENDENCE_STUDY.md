@@ -35,3 +35,29 @@ contribute, and the exact coefficient list is covered by the independent
 cube-coordinate reference. The native oracle directly lists small orbits
 for radius two and every allowed mask at radius one. No actual game state,
 terrain, or physical locations enter this mathematical computation.
+
+
+## Standalone detached replay
+
+The certificate encodes the radius, allowed abstract cell mask, each
+stabilizer element's fixed coefficients, and the final orbit polynomial.
+The independent verifier uses signed cube-coordinate permutations and
+deletion directly on individual cell masks, rather than the producer's
+weighted quotient. Every row is verified, including stabilizer
+membership, canonical order and the final coefficient average. Missing,
+altered, reordered or noncanonical evidence is rejected.
+
+Build the isolated source archive with
+`python3 tools/package_hex_independence_study.py /tmp/hex-orbits.tar.gz`.
+Extract it in an empty directory and compile without Cargo or dependencies:
+
+```sh
+rustc --edition=2021 -O study/hex_orbits.rs -o hex-orbits
+./hex-orbits orbit 4 full > certificate.txt
+./hex-orbits verify < certificate.txt
+```
+
+The verifier prints the count only after replay; radius four has
+277,063,446 orbits. The native package acceptance test builds two
+byte-identical archives, compiles in a fresh temporary directory, verifies
+an actual detached result, and rejects an altered coefficient.
