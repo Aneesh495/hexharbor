@@ -11,6 +11,8 @@ pub const MAX_RADIUS: u8 = 4;
 pub enum StudyError {
     Radius,
     Mask,
+    Selection,
+    Rank,
 }
 
 /// Canonical row-major axial cells of a mathematical radius-r hexagon.
@@ -85,4 +87,116 @@ pub fn independent_set_polynomial(radius: u8, allowed: u64) -> Result<Vec<u64>, 
         result.pop();
     }
     Ok(result)
+}
+
+fn study_neighbors(cells: &[(i8, i8)]) -> Vec<u64> {
+    cells
+        .iter()
+        .map(|&(q, r)| {
+            cells
+                .iter()
+                .enumerate()
+                .filter(|(_, &(u, v))| {
+                    let a = q - u;
+                    let b = r - v;
+                    a.abs().max(b.abs()).max((a + b).abs()) == 1
+                })
+                .fold(0u64, |mask, (j, _)| mask | (1u64 << j))
+        })
+        .collect()
+}
+
+fn completions(
+    mask: u64,
+    size: usize,
+    neighbors: &[u64],
+    memo: &mut BTreeMap<(u64, usize), u64>,
+) -> u64 {
+    if size == 0 {
+        return 1;
+    }
+    if (mask.count_ones() as usize) < size {
+        return 0;
+    }
+    if let Some(&count) = memo.get(&(mask, size)) {
+        return count;
+    }
+    let v = mask.trailing_zeros() as usize;
+    let rest = mask & !(1u64 << v);
+    let count = completions(rest, size, neighbors, memo)
+        + completions(rest & !neighbors[v], size - 1, neighbors, memo);
+    memo.insert((mask, size), count);
+    count
+}
+
+/// Unrank within a fixed-cardinality independent-set family. Ordering
+/// compares canonical vertex decisions from low index to high, omit before
+/// include. Counts are exact; no exhaustive family materialization is needed.
+pub fn unrank_independent_set(
+    radius: u8,
+    allowed: u64,
+    size: usize,
+    mut rank: u64,
+) -> Result<u64, StudyError> {
+    let cells = study_cells(radius)?;
+    if allowed & !full_study_mask(radius)? != 0 {
+        return Err(StudyError::Mask);
+    }
+    let neighbors = study_neighbors(&cells);
+    let mut memo = BTreeMap::new();
+    if rank >= completions(allowed, size, &neighbors, &mut memo) {
+        return Err(StudyError::Rank);
+    }
+    let mut mask = allowed;
+    let mut remaining = size;
+    let mut result = 0;
+    while remaining > 0 {
+        let v = mask.trailing_zeros() as usize;
+        let rest = mask & !(1u64 << v);
+        let without = completions(rest, remaining, &neighbors, &mut memo);
+        if rank < without {
+            mask = rest;
+        } else {
+            rank -= without;
+            mask = rest & !neighbors[v];
+            result |= 1u64 << v;
+            remaining -= 1;
+        }
+    }
+    Ok(result)
+}
+
+/// Rank a valid selection within its fixed-cardinality family using the
+/// same omit-before-include ordering. Nonindependent or forbidden masks
+/// are explicitly rejected.
+pub fn rank_independent_set(radius: u8, allowed: u64, selection: u64) -> Result<u64, StudyError> {
+    let cells = study_cells(radius)?;
+    if allowed & !full_study_mask(radius)? != 0 {
+        return Err(StudyError::Mask);
+    }
+    let neighbors = study_neighbors(&cells);
+    if selection & !allowed != 0
+        || neighbors
+            .iter()
+            .enumerate()
+            .any(|(i, &adjacent)| selection & (1u64 << i) != 0 && selection & adjacent != 0)
+    {
+        return Err(StudyError::Selection);
+    }
+    let mut memo = BTreeMap::new();
+    let mut mask = allowed;
+    let mut remaining = selection.count_ones() as usize;
+    let mut rank = 0;
+    while remaining > 0 {
+        let v = mask.trailing_zeros() as usize;
+        let rest = mask & !(1u64 << v);
+        if selection & (1u64 << v) == 0 {
+            mask = rest;
+        } else {
+            rank += completions(rest, remaining, &neighbors, &mut memo);
+            mask = rest & !neighbors[v];
+            remaining -= 1;
+        }
+    }
+    Ok(rank)
 }
