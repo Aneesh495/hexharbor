@@ -627,3 +627,264 @@ impl OrbitCertificate {
         Ok(())
     }
 }
+
+const ROW_CERT_LIMIT: usize = 1_000_000;
+
+/// One state of an exact row-profile recurrence, including its complete
+/// predecessor set and the full cardinality coefficient vector.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RowProfileState {
+    pub row: u8,
+    pub mask: u16,
+    pub predecessors: Vec<u16>,
+    pub coefficients: Vec<u64>,
+}
+
+/// Detached witness of every intermediate row, not merely the final sum.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RowProfileCertificate {
+    pub radius: u8,
+    pub allowed: u64,
+    pub states: Vec<RowProfileState>,
+    pub polynomial: Vec<u64>,
+}
+
+fn row_total(previous: &BTreeMap<u16, Vec<u64>>, len: usize) -> Vec<u64> {
+    let mut result = vec![0; len];
+    for counts in previous.values() {
+        for (sum, count) in result.iter_mut().zip(counts) {
+            *sum += count;
+        }
+    }
+    while result.len() > 1 && result.last() == Some(&0) {
+        result.pop();
+    }
+    result
+}
+
+impl RowProfileCertificate {
+    pub fn build(radius: u8, allowed: u64) -> Result<Self, StudyError> {
+        let cells = study_cells(radius)?;
+        if allowed & !full_study_mask(radius)? != 0 {
+            return Err(StudyError::Mask);
+        }
+        let width = 2 * radius + 1;
+        let len = cells.len() + 1;
+        let mut permitted = vec![0u16; width as usize];
+        for (i, &(q, r)) in cells.iter().enumerate() {
+            if allowed & (1u64 << i) != 0 {
+                permitted[(r + radius as i8) as usize] |= 1 << (q + radius as i8);
+            }
+        }
+        let mut initial = vec![0; len];
+        initial[0] = 1;
+        let mut previous = BTreeMap::from([(0u16, initial)]);
+        let mut states = Vec::new();
+        for (row, allowed_row) in permitted.into_iter().enumerate() {
+            let mut current = BTreeMap::new();
+            for mask in 0..(1u16 << width) {
+                if mask & !allowed_row != 0 || mask & (mask << 1) != 0 {
+                    continue;
+                }
+                let mut counts = vec![0; len];
+                let k = mask.count_ones() as usize;
+                let mut predecessors = Vec::new();
+                for (&prior, values) in &previous {
+                    if mask & (prior | (prior >> 1)) == 0 {
+                        predecessors.push(prior);
+                        for (i, value) in values.iter().take(len - k).enumerate() {
+                            counts[i + k] += value;
+                        }
+                    }
+                }
+                states.push(RowProfileState {
+                    row: row as u8,
+                    mask,
+                    predecessors,
+                    coefficients: counts.clone(),
+                });
+                current.insert(mask, counts);
+            }
+            previous = current;
+        }
+        Ok(Self {
+            radius,
+            allowed,
+            states,
+            polynomial: row_total(&previous, len),
+        })
+    }
+
+    pub fn encode(&self) -> String {
+        use std::fmt::Write;
+        let mut out = format!(
+            "hex-rows-v1\nradius={}\nallowed={}\npolynomial={}\n",
+            self.radius,
+            self.allowed,
+            coefficients_text(&self.polynomial)
+        );
+        for state in &self.states {
+            let predecessors = state
+                .predecessors
+                .iter()
+                .map(u16::to_string)
+                .collect::<Vec<_>>()
+                .join(",");
+            writeln!(
+                out,
+                "state={}:{}:{}:{}",
+                state.row,
+                state.mask,
+                predecessors,
+                coefficients_text(&state.coefficients)
+            )
+            .unwrap();
+        }
+        out
+    }
+
+    pub fn decode(input: &str) -> Result<Self, StudyError> {
+        if input.len() > ROW_CERT_LIMIT {
+            return Err(StudyError::Certificate);
+        }
+        let mut lines = input.lines();
+        if lines.next() != Some("hex-rows-v1") {
+            return Err(StudyError::Certificate);
+        }
+        let radius = lines
+            .next()
+            .and_then(|l| l.strip_prefix("radius="))
+            .and_then(|s| s.parse::<u8>().ok())
+            .ok_or(StudyError::Certificate)?;
+        let allowed = lines
+            .next()
+            .and_then(|l| l.strip_prefix("allowed="))
+            .and_then(|s| s.parse::<u64>().ok())
+            .ok_or(StudyError::Certificate)?;
+        let polynomial = parse_coefficients(
+            lines
+                .next()
+                .and_then(|l| l.strip_prefix("polynomial="))
+                .ok_or(StudyError::Certificate)?,
+        )?;
+        let mut states = Vec::new();
+        for line in lines {
+            if states.len() == 801 {
+                return Err(StudyError::Certificate);
+            }
+            let fields: Vec<_> = line
+                .strip_prefix("state=")
+                .ok_or(StudyError::Certificate)?
+                .split(':')
+                .collect();
+            let [row, mask, prior, coefficients] = fields.as_slice() else {
+                return Err(StudyError::Certificate);
+            };
+            if prior.is_empty() || prior.split(',').count() > 89 {
+                return Err(StudyError::Certificate);
+            }
+            states.push(RowProfileState {
+                row: row.parse().map_err(|_| StudyError::Certificate)?,
+                mask: mask.parse().map_err(|_| StudyError::Certificate)?,
+                predecessors: prior
+                    .split(',')
+                    .map(|s| s.parse().map_err(|_| StudyError::Certificate))
+                    .collect::<Result<_, _>>()?,
+                coefficients: parse_coefficients(coefficients)?,
+            });
+        }
+        let cert = Self {
+            radius,
+            allowed,
+            states,
+            polynomial,
+        };
+        if cert.encode() != input {
+            return Err(StudyError::Certificate);
+        }
+        Ok(cert)
+    }
+
+    /// Replay using explicit cell pairs and cube-distance adjacency, not
+    /// the producer's horizontal and cross-row bit-shift formula.
+    pub fn verify(&self) -> Result<(), StudyError> {
+        let cells = study_cells(self.radius)?;
+        if self.allowed & !full_study_mask(self.radius)? != 0 {
+            return Err(StudyError::Mask);
+        }
+        let radius = self.radius as i8;
+        let width = 2 * self.radius + 1;
+        let len = cells.len() + 1;
+        let adjacent = |(q, r): (i8, i8), (u, v): (i8, i8)| {
+            (q - u).abs() + (r - v).abs() + (q + r - u - v).abs() == 2
+        };
+        let mut initial = vec![0; len];
+        initial[0] = 1;
+        let mut previous = BTreeMap::from([(0u16, initial)]);
+        let mut previous_cells = BTreeMap::from([(0u16, Vec::new())]);
+        let mut observed = self.states.iter();
+        for row in 0..width {
+            let r = row as i8 - radius;
+            let eligible: Vec<_> = cells
+                .iter()
+                .enumerate()
+                .filter(|(i, (_, y))| *y == r && self.allowed & (1u64 << i) != 0)
+                .map(|(_, &cell)| cell)
+                .collect();
+            let mut profiles = BTreeMap::new();
+            for subset in 0..(1usize << eligible.len()) {
+                let selected: Vec<_> = eligible
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| subset & (1usize << i) != 0)
+                    .map(|(_, &cell)| cell)
+                    .collect();
+                if selected.iter().enumerate().any(|(i, &cell)| {
+                    selected[..i].iter().any(|&other| adjacent(cell, other))
+                }) {
+                    continue;
+                }
+                let mask = selected
+                    .iter()
+                    .fold(0u16, |m, &(q, _)| m | (1u16 << (q + radius)));
+                profiles.insert(mask, selected);
+            }
+            let mut current = BTreeMap::new();
+            for (&mask, selected) in &profiles {
+                let state = observed.next().ok_or(StudyError::Certificate)?;
+                let mut counts = vec![0; len];
+                let mut predecessors = Vec::new();
+                for (&prior, prior_cells) in &previous_cells {
+                    if selected
+                        .iter()
+                        .any(|&cell| prior_cells.iter().any(|&other| adjacent(cell, other)))
+                    {
+                        continue;
+                    }
+                    predecessors.push(prior);
+                    for (i, value) in previous[&prior]
+                        .iter()
+                        .take(len - selected.len())
+                        .enumerate()
+                    {
+                        counts[i + selected.len()] += value;
+                    }
+                }
+                if state.row != row
+                    || state.mask != mask
+                    || state.predecessors != predecessors
+                    || state.coefficients != counts
+                {
+                    return Err(StudyError::Certificate);
+                }
+                current.insert(mask, counts);
+            }
+            previous = current;
+            previous_cells = profiles;
+        }
+        if observed.next().is_some() || self.polynomial != row_total(&previous, len) {
+            return Err(StudyError::Certificate);
+        }
+        Ok(())
+    }
+}

@@ -4,7 +4,7 @@
 mod study;
 
 use std::io::{Read, Write};
-use study::{full_study_mask, OrbitCertificate};
+use study::{full_study_mask, OrbitCertificate, RowProfileCertificate};
 
 fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -22,6 +22,34 @@ fn run() -> Result<(), String> {
                 .write_all(cert.encode().as_bytes())
                 .map_err(|e| e.to_string())?;
         }
+        [command, radius, allowed] if command == "rows" => {
+            let radius = radius.parse::<u8>().map_err(|_| "invalid radius")?;
+            let allowed = if allowed == "full" {
+                full_study_mask(radius).map_err(|e| format!("{e:?}"))?
+            } else {
+                allowed.parse::<u64>().map_err(|_| "invalid cell mask")?
+            };
+            let cert = RowProfileCertificate::build(radius, allowed).map_err(|e| format!("{e:?}"))?;
+            cert.verify().map_err(|e| format!("{e:?}"))?;
+            std::io::stdout()
+                .write_all(cert.encode().as_bytes())
+                .map_err(|e| e.to_string())?;
+        }
+        [command] if command == "verify-rows" => {
+            let mut input = String::new();
+            std::io::stdin()
+                .take(1_000_001)
+                .read_to_string(&mut input)
+                .map_err(|e| e.to_string())?;
+            let cert = RowProfileCertificate::decode(&input).map_err(|e| format!("{e:?}"))?;
+            cert.verify().map_err(|e| format!("{e:?}"))?;
+            println!(
+                "verified radius={} states={} selection-count={}",
+                cert.radius,
+                cert.states.len(),
+                cert.polynomial.iter().sum::<u64>()
+            );
+        }
         [command] if command == "verify" => {
             let mut input = String::new();
             std::io::stdin()
@@ -38,7 +66,7 @@ fn run() -> Result<(), String> {
         }
         _ => {
             return Err(
-                "usage: hex-orbits orbit RADIUS full|MASK | hex-orbits verify < certificate".into(),
+                "usage: hex-orbits orbit RADIUS full|MASK | hex-orbits verify < certificate | hex-orbits rows RADIUS full|MASK | hex-orbits verify-rows < certificate".into(),
             )
         }
     }
