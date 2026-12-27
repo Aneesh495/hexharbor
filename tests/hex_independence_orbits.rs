@@ -28,11 +28,7 @@ fn literal_permutations(cells: &[(i8, i8)]) -> Vec<Vec<usize>> {
                     .iter()
                     .map(|&(a, b)| {
                         let c = [a, b, -a - b];
-                        let mapped = [
-                            sign * c[order[0]],
-                            sign * c[order[1]],
-                            sign * c[order[2]],
-                        ];
+                        let mapped = [sign * c[order[0]], sign * c[order[1]], sign * c[order[2]]];
                         index[&mapped]
                     })
                     .collect(),

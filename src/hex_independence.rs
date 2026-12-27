@@ -354,7 +354,10 @@ pub fn dihedral_independence_orbits(
     if sums.iter().any(|&count| count % order != 0) {
         return Err(StudyError::Symmetry);
     }
-    let mut orbits: Vec<_> = sums.into_iter().map(|count| (count / order) as u64).collect();
+    let mut orbits: Vec<_> = sums
+        .into_iter()
+        .map(|count| (count / order) as u64)
+        .collect();
     while orbits.len() > 1 && orbits.last() == Some(&0) {
         orbits.pop();
     }
