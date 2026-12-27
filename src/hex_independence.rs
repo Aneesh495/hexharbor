@@ -396,7 +396,11 @@ fn replay_permutation(cells: &[(i8, i8)], rotation: u8, reflected: bool) -> Vec<
             } else {
                 [a, b, -a - b]
             };
-            let mapped = [sign * cube[order[0]], sign * cube[order[1]], sign * cube[order[2]]];
+            let mapped = [
+                sign * cube[order[0]],
+                sign * cube[order[1]],
+                sign * cube[order[2]],
+            ];
             index[&mapped]
         })
         .collect()
@@ -613,10 +617,7 @@ impl OrbitCertificate {
         if observed.next().is_some() || sums.iter().any(|&sum| sum % count != 0) {
             return Err(StudyError::Certificate);
         }
-        let mut orbits: Vec<_> = sums
-            .into_iter()
-            .map(|sum| (sum / count) as u64)
-            .collect();
+        let mut orbits: Vec<_> = sums.into_iter().map(|sum| (sum / count) as u64).collect();
         while orbits.len() > 1 && orbits.last() == Some(&0) {
             orbits.pop();
         }

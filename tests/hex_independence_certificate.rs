@@ -24,7 +24,10 @@ fn detached_burnside_certificate_rejects_tampering_and_noncanonical_encoding() {
         assert!(OrbitCertificate::decode(&(encoded + "\n")).is_err());
     }
     for allowed in 0..=127 {
-        OrbitCertificate::build(1, allowed).unwrap().verify().unwrap();
+        OrbitCertificate::build(1, allowed)
+            .unwrap()
+            .verify()
+            .unwrap();
     }
     assert!(OrbitCertificate::decode("hex-orbits-v1\nradius=01\nallowed=0\norbits=1\n").is_err());
     assert!(OrbitCertificate::decode(&"0".repeat(32_769)).is_err());
@@ -64,7 +67,10 @@ fn standalone_study_archive_reproduces_and_compiles_outside_checkout() {
         std::fs::read(area.join("two.tar.gz")).unwrap()
     );
     let status = Command::new("python3")
-        .args(["-c", "import tarfile; t=tarfile.open('one.tar.gz'); t.extractall(filter='data')"])
+        .args([
+            "-c",
+            "import tarfile; t=tarfile.open('one.tar.gz'); t.extractall(filter='data')",
+        ])
         .current_dir(&area)
         .status()
         .unwrap();
