@@ -839,9 +839,11 @@ impl RowProfileCertificate {
                     .filter(|(i, _)| subset & (1usize << i) != 0)
                     .map(|(_, &cell)| cell)
                     .collect();
-                if selected.iter().enumerate().any(|(i, &cell)| {
-                    selected[..i].iter().any(|&other| adjacent(cell, other))
-                }) {
+                if selected
+                    .iter()
+                    .enumerate()
+                    .any(|(i, &cell)| selected[..i].iter().any(|&other| adjacent(cell, other)))
+                {
                     continue;
                 }
                 let mask = selected

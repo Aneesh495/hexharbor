@@ -1,5 +1,6 @@
 use hex_harbor::hex_independence::{
-    full_study_mask, independent_set_polynomial, OrbitCertificate, RowProfileCertificate, StudyError,
+    full_study_mask, independent_set_polynomial, OrbitCertificate, RowProfileCertificate,
+    StudyError,
 };
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -125,9 +126,11 @@ fn standalone_study_archive_reproduces_and_compiles_outside_checkout() {
     let good = verify("verify", &text);
     assert!(good.status.success());
     assert!(String::from_utf8_lossy(&good.stdout).contains("277063446"));
-    assert!(!verify("verify", &text.replacen("orbits=1,9,", "orbits=1,8,", 1))
-        .status
-        .success());
+    assert!(
+        !verify("verify", &text.replacen("orbits=1,9,", "orbits=1,8,", 1))
+            .status
+            .success()
+    );
     let rows = Command::new(&binary)
         .args(["rows", "4", "full"])
         .current_dir(&area)
@@ -149,9 +152,12 @@ fn standalone_study_archive_reproduces_and_compiles_outside_checkout() {
     let result = verify("verify-rows", &rows);
     assert!(result.status.success());
     assert!(String::from_utf8_lossy(&result.stdout).contains("3322809333"));
-    assert!(!verify("verify-rows", &rows.replacen("state=0:0:0:1,", "state=0:0:0:2,", 1))
-        .status
-        .success());
+    assert!(!verify(
+        "verify-rows",
+        &rows.replacen("state=0:0:0:1,", "state=0:0:0:2,", 1)
+    )
+    .status
+    .success());
 }
 
 #[test]
