@@ -14,6 +14,7 @@ pub enum StudyError {
     Selection,
     Rank,
     Symmetry,
+    Certificate,
 }
 
 /// Canonical row-major axial cells of a mathematical radius-r hexagon.
@@ -362,4 +363,266 @@ pub fn dihedral_independence_orbits(
         orbits.pop();
     }
     Ok(IndependenceOrbitPolynomial { fixed, orbits })
+}
+
+/// A detached certificate records the abstract domain, every fixed-set
+/// coefficient and the resulting orbit polynomial in a canonical format.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OrbitCertificate {
+    pub radius: u8,
+    pub allowed: u64,
+    pub report: IndependenceOrbitPolynomial,
+}
+
+// Independent verifier: signed cube permutations and individual-cell
+// deletion, rather than the producer's axial rotation/cycle quotient.
+fn replay_permutation(cells: &[(i8, i8)], rotation: u8, reflected: bool) -> Vec<usize> {
+    let index: BTreeMap<_, _> = cells
+        .iter()
+        .enumerate()
+        .map(|(i, &(a, b))| ([a, b, -a - b], i))
+        .collect();
+    let order = match rotation % 3 {
+        0 => [0, 1, 2],
+        1 => [1, 2, 0],
+        _ => [2, 0, 1],
+    };
+    let sign = if rotation % 2 == 0 { 1 } else { -1 };
+    cells
+        .iter()
+        .map(|&(a, b)| {
+            let cube = if reflected {
+                [b, a, -a - b]
+            } else {
+                [a, b, -a - b]
+            };
+            let mapped = [sign * cube[order[0]], sign * cube[order[1]], sign * cube[order[2]]];
+            index[&mapped]
+        })
+        .collect()
+}
+
+fn replay_fixed(
+    remain: u64,
+    permutation: &[usize],
+    adjacency: &[u64],
+    memo: &mut BTreeMap<u64, Vec<u64>>,
+) -> Vec<u64> {
+    if remain == 0 {
+        return vec![1];
+    }
+    if let Some(found) = memo.get(&remain) {
+        return found.clone();
+    }
+    let first = remain.trailing_zeros() as usize;
+    let mut current = first;
+    let mut cycle = 0;
+    let mut forbidden = 0;
+    loop {
+        cycle |= 1u64 << current;
+        forbidden |= adjacency[current];
+        current = permutation[current];
+        if current == first {
+            break;
+        }
+    }
+    let rest = remain & !cycle;
+    let mut polynomial = replay_fixed(rest, permutation, adjacency, memo);
+    if cycle & forbidden == 0 {
+        // Automorphisms preserve the union of neighbors of a full cycle,
+        // so the new residual cell mask is still permutation invariant.
+        let included = replay_fixed(rest & !forbidden, permutation, adjacency, memo);
+        let weight = cycle.count_ones() as usize;
+        polynomial.resize(polynomial.len().max(included.len() + weight), 0);
+        for (k, value) in included.into_iter().enumerate() {
+            polynomial[k + weight] += value;
+        }
+    }
+    memo.insert(remain, polynomial.clone());
+    polynomial
+}
+
+fn parse_coefficients(input: &str) -> Result<Vec<u64>, StudyError> {
+    if input.is_empty() || input.split(',').count() > 62 {
+        return Err(StudyError::Certificate);
+    }
+    input
+        .split(',')
+        .map(|s| s.parse().map_err(|_| StudyError::Certificate))
+        .collect()
+}
+
+fn coefficients_text(values: &[u64]) -> String {
+    values
+        .iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+impl OrbitCertificate {
+    pub fn build(radius: u8, allowed: u64) -> Result<Self, StudyError> {
+        Ok(Self {
+            radius,
+            allowed,
+            report: dihedral_independence_orbits(radius, allowed)?,
+        })
+    }
+
+    /// Canonical, bounded, decimal-only format; no external dependencies.
+    pub fn encode(&self) -> String {
+        use std::fmt::Write;
+        let mut out = format!(
+            "hex-orbits-v1\nradius={}\nallowed={}\norbits={}\n",
+            self.radius,
+            self.allowed,
+            coefficients_text(&self.report.orbits),
+        );
+        for f in &self.report.fixed {
+            writeln!(
+                out,
+                "fixed={}:{}:{}",
+                f.rotation,
+                u8::from(f.reflected),
+                coefficients_text(&f.coefficients)
+            )
+            .unwrap();
+        }
+        out
+    }
+
+    /// Parse canonical data without trusting its coefficients. Call verify
+    /// before using a decoded certificate as mathematical evidence.
+    pub fn decode(input: &str) -> Result<Self, StudyError> {
+        if input.len() > 32_768 {
+            return Err(StudyError::Certificate);
+        }
+        let mut lines = input.lines();
+        if lines.next() != Some("hex-orbits-v1") {
+            return Err(StudyError::Certificate);
+        }
+        let radius = lines
+            .next()
+            .and_then(|l| l.strip_prefix("radius="))
+            .and_then(|s| s.parse::<u8>().ok())
+            .ok_or(StudyError::Certificate)?;
+        let allowed = lines
+            .next()
+            .and_then(|l| l.strip_prefix("allowed="))
+            .and_then(|s| s.parse::<u64>().ok())
+            .ok_or(StudyError::Certificate)?;
+        let orbits = parse_coefficients(
+            lines
+                .next()
+                .and_then(|l| l.strip_prefix("orbits="))
+                .ok_or(StudyError::Certificate)?,
+        )?;
+        let mut fixed = Vec::new();
+        for line in lines {
+            if fixed.len() == 12 {
+                return Err(StudyError::Certificate);
+            }
+            let fields: Vec<_> = line
+                .strip_prefix("fixed=")
+                .ok_or(StudyError::Certificate)?
+                .split(':')
+                .collect();
+            let [rotation, reflected, coefficients] = fields.as_slice() else {
+                return Err(StudyError::Certificate);
+            };
+            let rotation = rotation
+                .parse::<u8>()
+                .map_err(|_| StudyError::Certificate)?;
+            let reflected = match *reflected {
+                "0" => false,
+                "1" => true,
+                _ => return Err(StudyError::Certificate),
+            };
+            fixed.push(SymmetryFixedPolynomial {
+                rotation,
+                reflected,
+                coefficients: parse_coefficients(coefficients)?,
+            });
+        }
+        let cert = Self {
+            radius,
+            allowed,
+            report: IndependenceOrbitPolynomial { fixed, orbits },
+        };
+        if cert.encode() != input {
+            return Err(StudyError::Certificate);
+        }
+        Ok(cert)
+    }
+
+    /// Recompute every fixed-set coefficient using an independent graph
+    /// representation and reject any altered/missing symmetry or orbit.
+    pub fn verify(&self) -> Result<(), StudyError> {
+        let cells = study_cells(self.radius)?;
+        if self.allowed & !full_study_mask(self.radius)? != 0 {
+            return Err(StudyError::Mask);
+        }
+        if self.report.fixed.len() > 12
+            || self.report.orbits.len() > cells.len() + 1
+            || self
+                .report
+                .fixed
+                .iter()
+                .any(|f| f.coefficients.len() > cells.len() + 1)
+        {
+            return Err(StudyError::Certificate);
+        }
+        let adjacency: Vec<u64> = cells
+            .iter()
+            .map(|&(a, b)| {
+                cells
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, &(x, y))| {
+                        (a - x).abs() + (b - y).abs() + (a + b - x - y).abs() == 2
+                    })
+                    .fold(0, |m, (i, _)| m | (1u64 << i))
+            })
+            .collect();
+        let mut observed = self.report.fixed.iter();
+        let mut sums = vec![0u128; cells.len() + 1];
+        let mut count = 0u128;
+        for reflected in [false, true] {
+            for rotation in 0..6 {
+                let p = replay_permutation(&cells, rotation, reflected);
+                if p.iter()
+                    .enumerate()
+                    .any(|(i, &j)| (self.allowed >> i & 1) != (self.allowed >> j & 1))
+                {
+                    continue;
+                }
+                let expected = replay_fixed(self.allowed, &p, &adjacency, &mut BTreeMap::new());
+                let row = observed.next().ok_or(StudyError::Certificate)?;
+                if row.rotation != rotation
+                    || row.reflected != reflected
+                    || row.coefficients != expected
+                {
+                    return Err(StudyError::Certificate);
+                }
+                for (sum, value) in sums.iter_mut().zip(expected) {
+                    *sum += u128::from(value);
+                }
+                count += 1;
+            }
+        }
+        if observed.next().is_some() || sums.iter().any(|&sum| sum % count != 0) {
+            return Err(StudyError::Certificate);
+        }
+        let mut orbits: Vec<_> = sums
+            .into_iter()
+            .map(|sum| (sum / count) as u64)
+            .collect();
+        while orbits.len() > 1 && orbits.last() == Some(&0) {
+            orbits.pop();
+        }
+        if orbits != self.report.orbits {
+            return Err(StudyError::Certificate);
+        }
+        Ok(())
+    }
 }
