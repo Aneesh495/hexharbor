@@ -47,6 +47,21 @@ try {
     if (await chart.locator('[tabindex="0"]').getAttribute('data-tile') !== before) break;
   }
   assert.equal(await desktop.evaluate(() => document.activeElement?.classList.contains('hex-target')), true);
+  // Edge arrows belong to the focused board even when no adjacent tile exists.
+  // The default browser action would otherwise scroll the page.
+  const edge = await chart.evaluate(group => {
+    const cells = [...group.querySelectorAll('button[data-tile]')];
+    const coords = cells.map(cell => {
+      const match = /\((-?\d+), (-?\d+)\)$/.exec(cell.getAttribute('aria-label'));
+      return {cell, q:Number(match[1]), r:Number(match[2])};
+    });
+    const left = coords.find(tile => !coords.some(other => other.q === tile.q - 1 && other.r === tile.r));
+    left.cell.focus();
+    const event = new KeyboardEvent('keydown', {key:'ArrowLeft', bubbles:true, cancelable:true});
+    left.cell.dispatchEvent(event);
+    return {prevented:event.defaultPrevented, sameFocus:document.activeElement === left.cell};
+  });
+  assert.deepEqual(edge, {prevented:true, sameFocus:true}, 'edge arrows must not scroll the harbor page');
   await desktop.screenshot({ path: resolve(captures, 'freight-desktop.png'), fullPage: true });
   await desktop.reload();
   await desktop.getByText('3 / 4 action points').waitFor();
