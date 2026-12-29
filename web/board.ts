@@ -189,10 +189,12 @@ export class Board {
     const direction = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[event.key];
     const tile = this.current?.tiles[Number(source.dataset.tile)];
     if (!direction || !tile) return;
+    // A focused board consumes its navigation keys at an edge too.
+    // Without this, a missing neighbor scrolls the surrounding page.
+    event.preventDefault();
     const [dq, dr] = direction;
     const next = this.current?.tiles.find(other => other.q === tile.q + dq && other.r === tile.r + dr);
     if (!next) return;
-    event.preventDefault();
     this.onSelect(next, false);
     (this.targets.children[next.id] as HTMLElement).focus({ preventScroll: true });
   }
