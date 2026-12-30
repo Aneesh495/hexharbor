@@ -38,6 +38,27 @@ pub fn full_study_mask(radius: u8) -> Result<u64, StudyError> {
     Ok((1u64 << study_cells(radius)?.len()) - 1)
 }
 
+// Extend sorted valid profiles only at allowed bits. Appending a higher
+// bit preserves numeric order; checking its immediate predecessor is
+// sufficient because all old profiles already contain no adjacent cells.
+fn legal_row_masks(mut allowed: u16, mut extension: impl FnMut()) -> Vec<u16> {
+    let mut masks = vec![0u16];
+    while allowed != 0 {
+        let bit = 1u16 << allowed.trailing_zeros();
+        allowed &= !bit;
+        let previous = bit >> 1;
+        let old_len = masks.len();
+        for i in 0..old_len {
+            extension();
+            let mask = masks[i];
+            if mask & previous == 0 {
+                masks.push(mask | bit);
+            }
+        }
+    }
+    masks
+}
+
 /// Coefficient k counts k selected cells with no adjacent pair. An allowed
 /// mask may remove cells but retains the canonical coordinates of those left.
 /// Rows have at most nine bits; the whole domain has at most 61 cells,
@@ -60,10 +81,7 @@ pub fn independent_set_polynomial(radius: u8, allowed: u64) -> Result<Vec<u64>, 
     let mut previous = BTreeMap::from([(0u16, initial)]);
     for row in permitted {
         let mut current = BTreeMap::new();
-        for mask in 0..(1u16 << width) {
-            if mask & !row != 0 || mask & (mask << 1) != 0 {
-                continue;
-            }
+        for mask in legal_row_masks(row, || {}) {
             let k = mask.count_ones() as usize;
             let mut counts = vec![0; len];
             for (&prior, polynomial) in &previous {
@@ -682,10 +700,7 @@ impl RowProfileCertificate {
         let mut states = Vec::new();
         for (row, allowed_row) in permitted.into_iter().enumerate() {
             let mut current = BTreeMap::new();
-            for mask in 0..(1u16 << width) {
-                if mask & !allowed_row != 0 || mask & (mask << 1) != 0 {
-                    continue;
-                }
+            for mask in legal_row_masks(allowed_row, || {}) {
                 let mut counts = vec![0; len];
                 let k = mask.count_ones() as usize;
                 let mut predecessors = Vec::new();
@@ -888,5 +903,32 @@ impl RowProfileCertificate {
             return Err(StudyError::Certificate);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod row_profile_generation_tests {
+    use super::legal_row_masks;
+
+    #[test]
+    fn native_generator_matches_every_nine_bit_mask_with_less_work() {
+        let mut literal_visits = 0usize;
+        let mut extension_visits = 0usize;
+        let mut generated = 0usize;
+        for allowed in 0u16..512 {
+            let expected: Vec<_> = (0u16..512)
+                .filter(|&mask| {
+                    literal_visits += 1;
+                    mask & !allowed == 0 && mask & (mask << 1) == 0
+                })
+                .collect();
+            let actual = legal_row_masks(allowed, || extension_visits += 1);
+            assert_eq!(actual, expected, "allowed row {allowed}");
+            generated += actual.len();
+        }
+        assert!(extension_visits < literal_visits / 4);
+        println!(
+            "all 512 allowed profiles: literal mask checks {literal_visits}, extension visits {extension_visits}, emitted {generated}"
+        );
     }
 }
