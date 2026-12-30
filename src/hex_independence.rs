@@ -926,7 +926,9 @@ mod row_profile_generation_tests {
             assert_eq!(actual, expected, "allowed row {allowed}");
             generated += actual.len();
         }
-        assert!(extension_visits < literal_visits / 4);
+        assert_eq!(literal_visits, 262_144);
+        assert_eq!(extension_visits, 11_712);
+        assert_eq!(generated, 9_136);
         println!(
             "all 512 allowed profiles: literal mask checks {literal_visits}, extension visits {extension_visits}, emitted {generated}"
         );
